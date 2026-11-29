@@ -24,6 +24,8 @@ const zh: typeof en = {
   board: {
     title: "最近航班",
     replay: "重新翻牌",
+    sound: "翻牌的声音",
+    soundShort: "声音",
     columns: {
       flight: "航班",
       route: "航线",

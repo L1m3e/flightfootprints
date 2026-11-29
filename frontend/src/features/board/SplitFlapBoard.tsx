@@ -2,7 +2,7 @@ import "@fontsource/barlow-condensed/latin-600.css"
 import "@/features/board/board.css"
 
 import { useQuery } from "@tanstack/react-query"
-import { RotateCw } from "lucide-react"
+import { RotateCw, Volume2, VolumeX } from "lucide-react"
 import {
   memo,
   useCallback,
@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type RefObject,
 } from "react"
@@ -36,6 +37,7 @@ import {
 } from "@/features/board/boardRows"
 import { hasFlippedThisSession, rememberFlipped } from "@/features/board/boardSession"
 import { FlapEngine } from "@/features/board/FlapEngine"
+import { flapSound } from "@/features/board/flapSound"
 import type { FlipPlanOptions } from "@/features/board/flipPlan"
 import { flightsQuery } from "@/features/flights/api"
 import { isoDateFromToday } from "@/lib/format"
@@ -228,6 +230,8 @@ function BoardFlaps({
   useLayoutEffect(() => {
     if (!element.current) return
     const engine = new FlapEngine(element.current)
+    // Silent unless the visitor has turned the sound on.
+    engine.onFlaps = flapSound.flaps
     board.current = { engine, primed: false, opened: false }
     return () => {
       engine.destroy()
@@ -375,6 +379,7 @@ export function SplitFlapBoard() {
   const layout = wide ? DESKTOP_BOARD : MOBILE_BOARD
   const lessMotion = useMediaQuery("(prefers-reduced-motion: reduce)")
   const fontReady = useBoardFont()
+  const soundOn = useSyncExternalStore(flapSound.subscribe, flapSound.isEnabled)
 
   // Whether the next board that is mounted flips its rows in from blank.
   const [flipIn, setFlipIn] = useState(() => !hasFlippedThisSession())
@@ -459,12 +464,23 @@ export function SplitFlapBoard() {
         <p className="board-title" aria-hidden="true">
           最近航班 RECENT FLIGHTS
         </p>
-        {/* With less motion nothing flips, so there is nothing to replay. */}
+        {/* With less motion nothing flips, so there is nothing to replay and nothing to hear. */}
         {!lessMotion && (
           <div className="board-controls">
             <button type="button" className="board-button" onClick={replay} aria-label={t("board.replay")}>
               <RotateCw aria-hidden="true" />
               <span className="board-button-text">{t("board.replay")}</span>
+            </button>
+            {/* The click on this switch is also what allows the browser to play anything. */}
+            <button
+              type="button"
+              className="board-button"
+              aria-pressed={soundOn}
+              aria-label={t("board.sound")}
+              onClick={() => flapSound.setEnabled(!soundOn)}
+            >
+              {soundOn ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+              <span className="board-button-text">{t("board.soundShort")}</span>
             </button>
           </div>
         )}

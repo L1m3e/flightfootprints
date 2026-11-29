@@ -21,6 +21,8 @@ const en = {
   board: {
     title: "Recent flights",
     replay: "Flip again",
+    sound: "Sound of the flaps",
+    soundShort: "Sound",
     columns: {
       flight: "Flight",
       route: "Route",
