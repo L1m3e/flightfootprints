@@ -32,9 +32,10 @@ export function NewFlightPage() {
   const createFlight = useCreateFlight()
 
   async function save(input: FlightInput) {
-    await createFlight.mutateAsync(input)
+    const created = await createFlight.mutateAsync(input)
     toast.success(t("flights.created"))
-    navigate("/")
+    // The board on the home page flips the new flight in (see SplitFlapBoard).
+    navigate(`/?new=${created.id}`)
   }
 
   return (
@@ -90,7 +91,8 @@ function EditFlightForm({ flight }: { flight: Flight }) {
   async function save(input: FlightInput) {
     await updateFlight.mutateAsync(input)
     toast.success(t("flights.updated"))
-    navigate("/")
+    // The board on the home page flips the row of this flight again.
+    navigate(`/?updated=${flight.id}`)
   }
 
   return <FlightForm flight={flight} onSubmit={save} />

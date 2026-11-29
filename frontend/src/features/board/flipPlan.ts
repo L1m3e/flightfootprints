@@ -13,7 +13,11 @@ export interface FlipTiming {
   flapVariation: number
   /** A row starts this long after the row above it. */
   rowStaggerMs: number
-  /** Within a row, each unit starts this long after its left neighbour. */
+  /**
+   * Within a row, each unit starts this long after its left neighbour. Counted from the
+   * leftmost unit that moves anywhere on the board: a flip that only changes the last
+   * column starts at once instead of waiting for a wave to cross the row.
+   */
   unitStaggerMs: number
   /** Up to this much is added to a unit's start, so the row does not move like a wave on a screen. */
   jitterMs: number
@@ -67,9 +71,8 @@ export function planFlips(from: readonly string[], to: readonly string[], option
   const random = options.random ?? Math.random
   const rowStartMs = options.rowStartMs ?? ((_row: number, order: number) => order * timing.rowStaggerMs)
 
-  const flips: UnitFlip[] = []
-  let changedRows = 0
-
+  // First which units move at all, row by row.
+  const moving: UnitFlip[][] = []
   for (let row = 0; row < Math.max(from.length, to.length); row++) {
     const before = from[row] ?? ""
     const after = to[row] ?? ""
@@ -79,21 +82,29 @@ export function planFlips(from: readonly string[], to: readonly string[], option
       const chars = flapSequence(flapChar(before[unit] ?? " "), flapChar(after[unit] ?? " "))
       if (chars.length > 0) rowFlips.push({ row, unit, chars, startMs: 0, flapMs: 0 })
     }
-    if (rowFlips.length === 0) continue
+    if (rowFlips.length > 0) moving.push(rowFlips)
+  }
 
-    const rowStart = Math.max(0, rowStartMs(row, changedRows++))
+  // Then when and how fast. The wave from left to right begins at the leftmost unit that
+  // moves in any row, so the same column starts together in every row.
+  const leftmost = Math.min(...moving.map((rowFlips) => rowFlips[0].unit))
+
+  moving.forEach((rowFlips, order) => {
+    const rowStart = Math.max(0, rowStartMs(rowFlips[0].row, order))
     for (const flip of rowFlips) {
       // No unit may start so late that its flaps would have to fall faster than the eye
       // can follow: the second half of the budget is for flipping, not for waiting.
-      const start = Math.min(rowStart + flip.unit * timing.unitStaggerMs + random() * timing.jitterMs, timing.budgetMs / 2)
+      const start = Math.min(
+        rowStart + (flip.unit - leftmost) * timing.unitStaggerMs + random() * timing.jitterMs,
+        timing.budgetMs / 2,
+      )
       const usual = timing.flapMs * (1 + (random() * 2 - 1) * timing.flapVariation)
 
       flip.startMs = start
       flip.flapMs = Math.min(usual, (timing.budgetMs - start) / flip.chars.length)
     }
-    flips.push(...rowFlips)
-  }
-  return flips
+  })
+  return moving.flat()
 }
 
 /** When the last flap of a plan has come to rest; 0 for a plan in which nothing moves. */

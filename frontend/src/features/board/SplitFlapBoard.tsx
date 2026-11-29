@@ -15,13 +15,22 @@ import {
   type RefObject,
 } from "react"
 import { useTranslation } from "react-i18next"
+import { useSearchParams } from "react-router"
 
+import {
+  announcedRow,
+  announcementTiming,
+  hasAnnouncement,
+  readAnnouncement,
+  remarkWith,
+  rowsBefore,
+  withoutAnnouncement,
+} from "@/features/board/announcement"
 import {
   boardRows,
   DESKTOP_BOARD,
   flapCount,
   MOBILE_BOARD,
-  remarkOf,
   type BoardColumn,
   type BoardLayout,
 } from "@/features/board/boardRows"
@@ -168,6 +177,8 @@ interface BoardFlapsProps {
   metrics: BoardMetrics
   /** What the board should say: a character for every flap. Null while that is not known. */
   rows: string[] | null
+  /** What the board shows while `rows` is not known, if it is to show anything but blanks. */
+  holding?: string[] | null
   /**
    * How the board opens. With rows given here, it first shows these and then flips to
    * `rows` as soon as it is on screen. With null it shows `rows` at once.
@@ -189,7 +200,17 @@ interface BoardFlapsProps {
  * layout changes or the board is to flip in from the start again, which is simpler and
  * safer than teaching one engine to change its shape.
  */
-function BoardFlaps({ layout, metrics, rows, openFrom, openOptions, animate, marks, onOpened }: BoardFlapsProps) {
+function BoardFlaps({
+  layout,
+  metrics,
+  rows,
+  holding = null,
+  openFrom,
+  openOptions,
+  animate,
+  marks,
+  onOpened,
+}: BoardFlapsProps) {
   const element = useRef<HTMLDivElement>(null)
   const inView = useInView(element)
 
@@ -216,12 +237,18 @@ function BoardFlaps({ layout, metrics, rows, openFrom, openOptions, animate, mar
 
   // Rows are compared as text: the same rows in a new array are not a change.
   const text = rows?.join("\n") ?? null
+  const holdingText = holding?.join("\n") ?? null
 
   useEffect(() => {
     const state = board.current
-    if (!state || text === null) return
-    const wanted = text.split("\n")
+    if (!state) return
     const { engine } = state
+
+    if (text === null) {
+      if (holdingText !== null && !state.opened) engine.show(holdingText.split("\n"))
+      return
+    }
+    const wanted = text.split("\n")
 
     if (state.opened) {
       // The flights changed while the board was up: flip the units that differ. Nobody
@@ -250,7 +277,7 @@ function BoardFlaps({ layout, metrics, rows, openFrom, openOptions, animate, mar
       // is open now. Unless this engine is gone, and with it the board it belonged to.
       if (board.current === state) opening.current.onOpened()
     })
-  }, [text, animate, inView])
+  }, [text, holdingText, animate, inView])
 
   return (
     <div ref={element} className="board-frame" aria-hidden="true">
@@ -319,6 +346,9 @@ function BoardTable({ layout, rows, caption }: { layout: BoardLayout; rows: stri
   )
 }
 
+/** How long a flight that was just entered keeps its lamp blinking and its amber remark. */
+const ANNOUNCED_FOR_MS = 5000
+
 /**
  * A departure board of the kind airports had in the last century, showing the most
  * recent flights of the log: eight on a wide screen, five on a phone.
@@ -326,12 +356,20 @@ function BoardTable({ layout, rows, caption }: { layout: BoardLayout; rows: stri
  * What is on the flaps is always English capitals, as on the board of an international
  * airport, whatever language the site is in. Only the controls around it are translated.
  *
- * The first time in a browser session the rows flip in from blank. After that the board
- * is simply there, and flips only what changes.
+ * When it moves:
+ * - The first time in a browser session the rows flip in from blank. After that the
+ *   board is simply there.
+ * - Coming back from the form with `?new=<id>` in the address, the board starts as it was
+ *   without that flight and flips to the list as it is now: the rows above stay, the rows
+ *   below each turn into the one above, and the new row comes last. Its lamp then blinks
+ *   and its remark says NEW in amber for a few seconds before it turns to ARRIVED.
+ * - With `?updated=<id>` only the row of that flight flips in, marked UPDATED.
+ * - Whenever the flights change while the board is up, only the units that differ flip.
  */
 export function SplitFlapBoard() {
   const { t } = useTranslation()
-  const { data: flights, isError } = useQuery(flightsQuery)
+  const { data: flights, isError, isFetching } = useQuery(flightsQuery)
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const wide = useMediaQuery("(min-width: 768px)")
   const layout = wide ? DESKTOP_BOARD : MOBILE_BOARD
@@ -342,20 +380,70 @@ export function SplitFlapBoard() {
   const [flipIn, setFlipIn] = useState(() => !hasFlippedThisSession())
   // Counts the replays. A new number mounts a new board.
   const [round, setRound] = useState(0)
+  // Whether a board has opened: shown its rows, or finished flipping them in.
+  const [opened, setOpened] = useState(false)
+  // The flight the address asks the board to announce. Read once: the address is tidied
+  // up as soon as the flight is on the board, while the lamp is still blinking.
+  const [announcement, setAnnouncement] = useState(() => readAnnouncement(searchParams))
+
+  // Right after saving, the list in memory is the one from before. An announcement can
+  // only be shown from the list that contains the change, so the board waits for it.
+  const waitingForList = announcement !== null && !opened && isFetching
+  const row = announcement && flights && !waitingForList ? announcedRow(flights, layout, announcement.id) : -1
+  // A flight that is not on the board (an old one, added late) is not announced on it.
+  const announced = row >= 0 ? announcement : null
 
   const today = isoDateFromToday(0)
   const rows = useMemo(
-    () => (flights && fontReady ? boardRows(flights, layout, (flight) => remarkOf(flight, today)) : null),
-    [flights, fontReady, layout, today],
+    () => (flights && fontReady && !waitingForList ? boardRows(flights, layout, remarkWith(announced, today)) : null),
+    [flights, fontReady, waitingForList, layout, announced, today],
   )
-  const blank = useMemo(() => boardRows([], layout, () => ""), [layout])
+  // While the board waits for the new list, it already shows what the flip will start
+  // from, worked out from the list in memory: the board as the visitor last saw it.
+  const holding = useMemo(
+    () => (announcement && flights && fontReady && waitingForList ? rowsBefore(announcement, flights, layout, today) : null),
+    [announcement, flights, fontReady, waitingForList, layout, today],
+  )
+  // How the board opens: from the list before the announced flight, from blank the first
+  // time in a session, and otherwise with everything in place.
+  const openFrom = useMemo(() => {
+    if (announced && flights && !opened) return rowsBefore(announced, flights, layout, today)
+    return flipIn ? boardRows([], layout, () => "") : null
+  }, [announced, flights, opened, layout, today, flipIn])
+  const openOptions = useMemo(
+    () => (announced && !opened ? announcementTiming(announced, row) : undefined),
+    [announced, opened, row],
+  )
+  const marks = useMemo(
+    () => (announced ? { [row]: { lamp: opened ? "blink" : "off", amberRemark: true } satisfies RowMark } : undefined),
+    [announced, row, opened],
+  )
 
   const onOpened = useCallback(() => {
     rememberFlipped()
     setFlipIn(false)
+    setOpened(true)
   }, [])
 
+  // The announcement is over a few seconds after the flight is on the board: the remark
+  // turns to what it usually says and the lamp goes out.
+  const announcing = announced !== null && opened
+  useEffect(() => {
+    if (!announcing) return
+    const timer = window.setTimeout(() => setAnnouncement(null), ANNOUNCED_FOR_MS)
+    return () => window.clearTimeout(timer)
+  }, [announcing])
+
+  // The address keeps `?new=` only until the flight is on the board. After that a reload
+  // must not replay it. An announcement the board cannot show is removed right away.
+  const shown = opened || isError || (announcement !== null && !waitingForList && flights !== undefined && row < 0)
+  const tidyAddress = hasAnnouncement(searchParams) && (announcement === null || shown)
+  useEffect(() => {
+    if (tidyAddress) setSearchParams((params) => withoutAnnouncement(params), { replace: true })
+  }, [tidyAddress, setSearchParams])
+
   function replay() {
+    setAnnouncement(null)
     setFlipIn(true)
     setRound((count) => count + 1)
   }
@@ -387,8 +475,11 @@ export function SplitFlapBoard() {
         layout={layout}
         metrics={wide ? WIDE_METRICS : PHONE_METRICS}
         rows={rows}
-        openFrom={flipIn ? blank : null}
+        holding={holding}
+        openFrom={openFrom}
+        openOptions={openOptions}
         animate={!lessMotion}
+        marks={marks}
         onOpened={onOpened}
       />
 

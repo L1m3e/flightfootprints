@@ -58,9 +58,25 @@ describe("planFlips", () => {
     expect(third.startMs).toBe(2 * NO_CHANCE.unitStaggerMs)
   })
 
-  it("keeps a unit's place in the row when its neighbours do not move", () => {
+  it("starts at once when only units further right move", () => {
+    // A remark that changes at the end of the row does not wait for a wave to cross it.
     const [only] = planFlips(["AAAAA"], ["AAAAB"], { timing: NO_CHANCE })
-    expect(only.startMs).toBe(4 * NO_CHANCE.unitStaggerMs)
+    expect(only.startMs).toBe(0)
+  })
+
+  it("keeps the distance between units when the ones between them do not move", () => {
+    const [first, second] = planFlips(["AAAAA"], ["ABAAB"], { timing: NO_CHANCE })
+    expect(first.startMs).toBe(0)
+    expect(second.startMs).toBe(3 * NO_CHANCE.unitStaggerMs)
+  })
+
+  it("starts the same column together in every row", () => {
+    // The wave begins at the leftmost unit that moves anywhere, not in each row for itself.
+    const flips = planFlips(["AAAA", "AAAA"], ["AAAB", "ABAA"], { timing: { ...NO_CHANCE, rowStaggerMs: 0 } })
+    expect(flips.map((flip) => [flip.row, flip.unit, flip.startMs])).toEqual([
+      [0, 3, 2 * NO_CHANCE.unitStaggerMs],
+      [1, 1, 0],
+    ])
   })
 
   it("starts the rows that change one after the other, from the top", () => {
