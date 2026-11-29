@@ -252,6 +252,22 @@ database on every start, so a line added to the file shows up after the next dep
 An airport that is not in the file is shown with its English city name. Where city and
 country or region are the same name, as with Hong Kong and Singapore, it is shown once.
 
+## Link preview image
+
+`frontend/public/og.png` is the picture that chat apps and social networks show next to a
+link to the site; `frontend/index.html` points to it in its `og:image` tag. It is a
+screenshot of `scripts/og/og.html`, a page of 1200 by 630 pixels that uses the stylesheet
+of the board on the home page. To draw it again after changing the board or that page:
+
+```bash
+node scripts/generate-og-image.mjs
+```
+
+The script needs Chrome, Chromium or Edge and the frontend's packages (`npm ci` in
+`frontend/`), and has no dependencies of its own. The address of the live site is written
+out in the `og:` tags of `frontend/index.html` and on the picture; both change if the site
+moves.
+
 ## Versions
 
 The site has one version number, kept in the [`VERSION`](VERSION) file. Both builds read

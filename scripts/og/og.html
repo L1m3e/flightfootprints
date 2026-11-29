@@ -1,0 +1,204 @@
+<!doctype html>
+<!--
+  The picture that chat apps and social networks show next to a link to the site
+  (frontend/public/og.png). This page is that picture: 1200 by 630 pixels, drawn with the
+  same stylesheet as the board on the home page, so the two always look alike.
+
+  It is not part of the site. scripts/generate-og-image.mjs opens it in a headless Chrome
+  and saves a screenshot; run that script again after changing anything here.
+
+  What matters is kept inside the middle 1000 by 500 pixels, because some apps crop the
+  edges. Nothing here goes out of date: there are routes on the board, but no counts.
+-->
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Flight Footprints: link preview image</title>
+    <link rel="stylesheet" href="../../frontend/src/features/board/board.css" />
+    <style>
+      /* The two typefaces of the site, straight from the packages the frontend installs. */
+      @font-face {
+        font-family: "Barlow Condensed";
+        font-weight: 600;
+        src: url("../../frontend/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2")
+          format("woff2");
+      }
+      @font-face {
+        font-family: "Geist Variable";
+        font-weight: 100 900;
+        src: url("../../frontend/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")
+          format("woff2-variations");
+      }
+
+      html,
+      body {
+        width: 1200px;
+        height: 630px;
+        margin: 0;
+        overflow: hidden;
+      }
+
+      /* The paper and the ink of the site (see frontend/src/index.css). */
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 28px;
+        background: #fbfaf7;
+        color: #1d2748;
+        font-family: "Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      }
+
+      .title {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin: 0;
+        font-size: 44px;
+        font-weight: 600;
+        line-height: 52px;
+        letter-spacing: 0.02em;
+      }
+
+      .title img {
+        width: 52px;
+        height: 52px;
+      }
+
+      .address {
+        margin: 0;
+        color: #4d5674;
+        font-size: 27px;
+        font-weight: 500;
+        line-height: 32px;
+        letter-spacing: 0.01em;
+      }
+
+      /* The board itself comes from board.css. Here it only gets its size. */
+      .board {
+        padding: 30px 40px 32px;
+        border-radius: 22px;
+      }
+
+      .board-rows {
+        align-items: flex-start;
+      }
+
+      .name {
+        --flap-w: 46px;
+        --flap-h: 74px;
+        --flap-radius: 5px;
+        --flap-seam: 2px;
+        margin-bottom: 26px;
+      }
+
+      .name .board-group {
+        gap: 4px;
+      }
+
+      .flights {
+        --flap-w: 20px;
+        --flap-h: 32px;
+        --flap-radius: 3px;
+        --board-column-gap: 20px;
+        --board-group-gap: 6px;
+        --board-row-gap: 6px;
+        --board-lamp: 10px;
+      }
+
+      .flights .board-heading {
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="title"><img src="../../frontend/public/favicon.svg" alt="" />我的飞行足迹</p>
+
+    <div class="board">
+      <div id="name" class="board-rows name"></div>
+      <div id="flights" class="board-rows flights"></div>
+    </div>
+
+    <p class="address">flightfootprints.duckdns.org</p>
+
+    <script>
+      // The same columns as the board on the home page, without the ones that would date
+      // the picture or mean nothing to someone who has not seen the site.
+      const COLUMNS = [
+        { id: "flight", heading: "航班 FLIGHT", groups: [2, 4] },
+        { id: "route", heading: "航线 ROUTE", groups: [7] },
+        { id: "destination", heading: "目的地 DESTINATION", groups: [16] },
+        { id: "remark", heading: "备注 REMARK", groups: [7] },
+      ]
+      // Routes from the log. The first row is as a flight looks just after it was entered.
+      const FLIGHTS = [
+        { flight: ["CX", "844"], route: ["HKG-JFK"], destination: ["NEW YORK"], remark: ["NEW"], fresh: true },
+        { flight: ["CX", "381"], route: ["PVG-HKG"], destination: ["HONG KONG"], remark: ["ARRIVED"] },
+        { flight: ["MU", "2533"], route: ["PVG-WUH"], destination: ["WUHAN-HUANGPI"], remark: ["ARRIVED"] },
+        { flight: ["HO", "1852"], route: ["CAN-PVG"], destination: ["SHANGHAI-PUDONG"], remark: ["ARRIVED"] },
+      ]
+      const GROUP_GAP = 6
+
+      function element(tag, className, children = []) {
+        const node = document.createElement(tag)
+        node.className = className
+        node.append(...children)
+        return node
+      }
+
+      /** One unit at rest: the two halves of its character (see FlapEngine for the full structure). */
+      function flap(char) {
+        return element("span", "flap", [
+          element("span", "flap-half flap-upper", [char]),
+          element("span", "flap-half flap-lower", [char]),
+        ])
+      }
+
+      /** A text on `flaps` units, filled up with blanks. */
+      function group(text, flaps) {
+        return element("span", "board-group", Array.from(text.padEnd(flaps, " ").slice(0, flaps), flap))
+      }
+
+      document.getElementById("name").append(element("div", "board-row", [group("FLIGHT FOOTPRINTS", 17)]))
+
+      const headings = element("div", "board-headings", [element("span", "board-lamp")])
+      headings.firstChild.style.visibility = "hidden"
+      for (const column of COLUMNS) {
+        const flaps = column.groups.reduce((sum, count) => sum + count, 0)
+        const gaps = flaps - column.groups.length + (column.groups.length - 1) * GROUP_GAP
+        const heading = element("span", "board-heading", [column.heading])
+        heading.style.width = `calc(var(--flap-w) * ${flaps} + ${gaps}px)`
+        headings.append(heading)
+      }
+
+      const rows = FLIGHTS.map((flight) => {
+        const row = element("div", "board-row", [element("span", "board-lamp")])
+        row.dataset.lamp = flight.fresh ? "on" : "off"
+        if (flight.fresh) row.dataset.remark = "amber"
+        for (const column of COLUMNS) {
+          const cell = element(
+            "span",
+            "board-column",
+            column.groups.map((flaps, index) => group(flight[column.id][index], flaps)),
+          )
+          cell.dataset.column = column.id
+          row.append(cell)
+        }
+        return row
+      })
+      document.getElementById("flights").append(headings, ...rows)
+
+      // The script that takes the screenshot waits for this, so it never catches the page
+      // in a fallback font or without its logo.
+      Promise.all([
+        document.fonts.load('600 16px "Barlow Condensed"'),
+        document.fonts.load('600 16px "Geist Variable"'),
+        document.querySelector(".title img").decode(),
+      ]).then(
+        () => (document.documentElement.dataset.ready = "true"),
+        (error) => (document.documentElement.dataset.ready = `failed: ${error}`),
+      )
+    </script>
+  </body>
+</html>

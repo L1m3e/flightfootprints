@@ -245,14 +245,15 @@
   contain: layout style;
 }
 
-/* The seam between the halves. */
+/* The seam between the halves. A board with much larger flaps (the share image) sets a
+   thicker seam and rounder corners through --flap-seam and --flap-radius. */
 .flap::after {
   position: absolute;
   z-index: 3;
-  top: calc(50% - 0.5px);
+  top: calc(50% - var(--flap-seam, 1px) / 2);
   right: 0;
   left: 0;
-  height: 1px;
+  height: var(--flap-seam, 1px);
   background: var(--board-seam);
   content: "";
 }
@@ -276,14 +277,14 @@
 .flap-upper {
   top: 0;
   align-items: flex-start;
-  border-radius: 2px 2px 0 0;
+  border-radius: var(--flap-radius, 2px) var(--flap-radius, 2px) 0 0;
   background: linear-gradient(#2a2a2e, var(--board-flap));
 }
 
 .flap-lower {
   bottom: 0;
   align-items: flex-end;
-  border-radius: 0 0 2px 2px;
+  border-radius: 0 0 var(--flap-radius, 2px) var(--flap-radius, 2px);
   background: linear-gradient(var(--board-flap-shade), var(--board-flap));
   box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.5);
 }
