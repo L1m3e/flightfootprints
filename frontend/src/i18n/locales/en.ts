@@ -18,6 +18,19 @@ const en = {
     countryCount_one: "{{count}} country or region",
     countryCount_other: "{{count}} countries and regions",
   },
+  board: {
+    title: "Recent flights",
+    replay: "Flip again",
+    columns: {
+      flight: "Flight",
+      route: "Route",
+      destination: "Destination",
+      date: "Date",
+      type: "Aircraft type",
+      seat: "Seat",
+      remark: "Remark",
+    },
+  },
   map: {
     title: "Route map",
     empty: "No flights to show yet.",

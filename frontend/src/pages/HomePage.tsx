@@ -5,6 +5,7 @@ import { Link } from "react-router"
 
 import { buttonVariants } from "@/components/ui/button"
 import { useSession } from "@/features/auth/api"
+import { SplitFlapBoard } from "@/features/board/SplitFlapBoard"
 import { Timeline } from "@/features/flights/Timeline"
 import { statsQuery } from "@/features/stats/api"
 import { useFormatters } from "@/lib/format"
@@ -43,6 +44,9 @@ export function HomePage() {
           </Link>
         )}
       </section>
+
+      {/* The latest flights at a glance, before the full list. */}
+      <SplitFlapBoard />
 
       <Timeline />
     </div>

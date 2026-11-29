@@ -1,0 +1,339 @@
+/*
+ * The split-flap board.
+ *
+ * Plain CSS on purpose, with no Tailwind in it: scripts/og/og.html draws the image for
+ * link previews with this same file, without a build.
+ *
+ * The board is an object, not a part of the page's colour scheme: it is black with
+ * off-white letters whether the site around it is light or dark. So the colours are its
+ * own and none of them come from the theme.
+ *
+ * Sizes come from two places. The element with the class board-rows sets, as custom
+ * properties, how many flaps a row has and how much of its width is gaps (the component
+ * computes both from the layout). From those and from the width of the board, the size
+ * of one flap follows, and everything else is a multiple of that.
+ */
+.board {
+  --board-case: #0a0a0b;
+  --board-edge: #26262a;
+  --board-flap: #1f1f22;
+  --board-flap-shade: #171719;
+  --board-seam: #050505;
+  --board-ink: #efe9da;
+  --board-label: #a39d8e;
+  --board-amber: #f7a823;
+  --board-green: #3fdd6b;
+  --board-green-off: #173020;
+
+  position: relative;
+  padding: 12px 14px 16px;
+  border-radius: 14px;
+  background: var(--board-case);
+  box-shadow:
+    inset 0 0 0 1px var(--board-edge),
+    inset 0 1px 0 1px rgb(255 255 255 / 0.04),
+    0 1px 2px rgb(0 0 0 / 0.25),
+    0 14px 30px -14px rgb(0 0 0 / 0.5);
+  color: var(--board-ink);
+  /* The condensed face has Latin letters only, so the Chinese of the headings falls
+     through to the system fonts behind it. */
+  font-family:
+    "Barlow Condensed", "Arial Narrow", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
+    sans-serif;
+  font-weight: 600;
+  /* Nothing on the board is text to select: it would highlight half letters. */
+  user-select: none;
+}
+
+.board,
+.board *,
+.board *::before,
+.board *::after {
+  box-sizing: border-box;
+}
+
+/* The strip above the rows: what the board is, and its two switches. */
+.board-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.board-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--board-label);
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-controls {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.board-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #36363b;
+  border-radius: 7px;
+  background: #151517;
+  color: #cfc9ba;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.board-button:hover {
+  border-color: #55555c;
+  background: #1d1d20;
+  color: var(--board-ink);
+}
+
+.board-button:focus-visible {
+  outline: 2px solid var(--board-amber);
+  outline-offset: 2px;
+}
+
+.board-button[aria-pressed="true"] {
+  border-color: #6b5524;
+  color: var(--board-amber);
+}
+
+.board-button svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* On a phone the two switches are icons only, a little larger for a finger. */
+@media (max-width: 479px) {
+  .board {
+    padding: 10px 10px 12px;
+    border-radius: 12px;
+  }
+
+  .board-button {
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .board-button-text {
+    display: none;
+  }
+}
+
+/* The width of this element is what the flaps are sized from. */
+.board-frame {
+  container-type: inline-size;
+}
+
+.board-rows {
+  /* Set by the component: --board-flaps, --board-gaps, --board-column-gap, --board-group-gap. */
+  --flap-fluid: calc((100cqw - var(--board-gaps)) / var(--board-flaps));
+  --flap-w: clamp(5px, var(--flap-fluid), 16px);
+  --flap-h: calc(var(--flap-w) * 1.6);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--board-row-gap, 4px);
+}
+
+/* Whole pixels where the browser can round: a flap that is 14.46px wide has soft edges on
+   a screen with one pixel to the point, and an even height puts the seam exactly on a
+   pixel row. */
+@supports (width: round(down, 1.5px, 1px)) {
+  .board-rows {
+    --flap-w: clamp(5px, round(down, var(--flap-fluid), 1px), 16px);
+    --flap-h: round(calc(var(--flap-w) * 1.6), 2px);
+  }
+}
+
+.board-row,
+.board-headings {
+  display: flex;
+  align-items: center;
+  gap: var(--board-column-gap);
+}
+
+.board-column {
+  display: flex;
+  gap: var(--board-group-gap);
+}
+
+.board-group {
+  display: flex;
+  gap: 1px;
+}
+
+.board-heading {
+  flex: none;
+  overflow: hidden;
+  padding-bottom: 2px;
+  color: var(--board-label);
+  font-size: clamp(10px, calc(var(--flap-w) * 0.85), 12px);
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+/* The lamp at the start of a row. Off for most; lit for a flight that was just entered. */
+.board-lamp {
+  position: relative;
+  flex: none;
+  width: var(--board-lamp, 8px);
+  height: var(--board-lamp, 8px);
+  border-radius: 50%;
+  background: var(--board-green-off);
+}
+
+.board-lamp::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--board-green);
+  box-shadow: 0 0 6px 1px rgb(63 221 107 / 0.7);
+  content: "";
+  opacity: 0;
+}
+
+.board-row[data-lamp="on"] .board-lamp::after {
+  opacity: 1;
+}
+
+.board-row[data-lamp="blink"] .board-lamp::after {
+  animation: board-lamp-blink 0.9s steps(1, end) infinite;
+}
+
+@keyframes board-lamp-blink {
+  0% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0;
+  }
+}
+
+/*
+ * One unit. The two halves that stand still are stacked; the leaf lies over the upper
+ * half and is hinged on its lower edge, which is the line through the middle of the unit.
+ */
+.flap {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--flap-w);
+  height: var(--flap-h);
+  /* The leaf comes towards the viewer as it falls. The closer the eye, the more it shows. */
+  perspective: calc(var(--flap-h) * 5);
+  font-size: calc(var(--flap-h) * 0.82);
+  line-height: var(--flap-h);
+  /* What happens inside a unit never moves anything outside it. */
+  contain: layout style;
+}
+
+/* The seam between the halves. */
+.flap::after {
+  position: absolute;
+  z-index: 3;
+  top: calc(50% - 0.5px);
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--board-seam);
+  content: "";
+}
+
+/*
+ * Half a character. The line of text is as high as the whole unit, and the half is a
+ * window of half that height: the upper one shows the top of the line, the lower one,
+ * with the line pushed to its bottom edge, the rest.
+ */
+.flap-half {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  height: 50%;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.flap-upper {
+  top: 0;
+  align-items: flex-start;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(#2a2a2e, var(--board-flap));
+}
+
+.flap-lower {
+  bottom: 0;
+  align-items: flex-end;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(var(--board-flap-shade), var(--board-flap));
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.5);
+}
+
+.flap-leaf {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 50%;
+  transform-origin: 50% 100%;
+  /* Front and back are two elements in one plane, so the leaf has to keep them in 3D.
+     That rules out hiding it with opacity, which would flatten it: the engine switches
+     its visibility instead, on for as long as the unit flips. */
+  transform-style: preserve-3d;
+  visibility: hidden;
+}
+
+.flap-leaf > .flap-half {
+  top: 0;
+  bottom: auto;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* The back of the leaf faces away until the leaf has fallen past the horizontal. */
+.flap-leaf > .flap-lower {
+  transform: rotateX(180deg);
+}
+
+/* A remark in amber: NEW, for a flight that has just been entered. */
+.board-row[data-remark="amber"] [data-column="remark"] .flap {
+  color: var(--board-amber);
+}
+
+/* For screen readers there is a table with the same content next to the board. */
+.board-table {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-row[data-lamp="blink"] .board-lamp::after {
+    animation: none;
+    opacity: 1;
+  }
+}

@@ -21,6 +21,19 @@ const zh: typeof en = {
     countryCount_one: "{{count}} 个国家和地区",
     countryCount_other: "{{count}} 个国家和地区",
   },
+  board: {
+    title: "最近航班",
+    replay: "重新翻牌",
+    columns: {
+      flight: "航班",
+      route: "航线",
+      destination: "目的地",
+      date: "日期",
+      type: "机型",
+      seat: "座位",
+      remark: "备注",
+    },
+  },
   map: {
     title: "航线地图",
     empty: "还没有可以显示的航班。",

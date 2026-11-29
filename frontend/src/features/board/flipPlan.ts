@@ -1,0 +1,102 @@
+import { flapChar, flapSequence } from "@/features/board/flapSequence"
+
+/** The rhythm of a flip. Times are in milliseconds. */
+export interface FlipTiming {
+  /** Counted from the start of the flip, every flap has come to rest by then. */
+  budgetMs: number
+  /** How long one flap takes to fall. */
+  flapMs: number
+  /**
+   * No two units of a real board run at quite the same speed. Each unit's flaps take up
+   * to this fraction longer or shorter than flapMs.
+   */
+  flapVariation: number
+  /** A row starts this long after the row above it. */
+  rowStaggerMs: number
+  /** Within a row, each unit starts this long after its left neighbour. */
+  unitStaggerMs: number
+  /** Up to this much is added to a unit's start, so the row does not move like a wave on a screen. */
+  jitterMs: number
+}
+
+export const FLIP_TIMING: FlipTiming = {
+  budgetMs: 3000,
+  flapMs: 70,
+  flapVariation: 0.12,
+  rowStaggerMs: 50,
+  unitStaggerMs: 12,
+  jitterMs: 30,
+}
+
+/** What one unit does during a flip. A unit that already shows its character has no entry. */
+export interface UnitFlip {
+  row: number
+  unit: number
+  /** The flaps it shows one after the other. It comes to rest on the last one. */
+  chars: string[]
+  /** When its first flap starts to fall, counted from the start of the flip. */
+  startMs: number
+  /** How long each of its flaps takes. */
+  flapMs: number
+}
+
+export interface FlipPlanOptions {
+  timing?: FlipTiming
+  /** Returns a number from 0 up to, but not including, 1. Tests pass their own. */
+  random?: () => number
+  /**
+   * When a row starts. `order` counts only the rows that change: 0 for the first of
+   * them. The default starts them one stagger apart, from the top.
+   */
+  rowStartMs?: (row: number, order: number) => number
+}
+
+/**
+ * Plans the flip from what the board shows to what it should show: for every unit whose
+ * character changes, which flaps it passes through, when it starts and how fast it runs.
+ *
+ * A unit runs at about the usual speed. One that would not be done within the budget,
+ * because it starts late or has most of the drum to go through, runs as much faster as
+ * it takes to finish on time.
+ *
+ * @param from the rows as they are, one character for every unit
+ * @param to the rows as they should be
+ */
+export function planFlips(from: readonly string[], to: readonly string[], options: FlipPlanOptions = {}): UnitFlip[] {
+  const timing = options.timing ?? FLIP_TIMING
+  const random = options.random ?? Math.random
+  const rowStartMs = options.rowStartMs ?? ((_row: number, order: number) => order * timing.rowStaggerMs)
+
+  const flips: UnitFlip[] = []
+  let changedRows = 0
+
+  for (let row = 0; row < Math.max(from.length, to.length); row++) {
+    const before = from[row] ?? ""
+    const after = to[row] ?? ""
+    const rowFlips: UnitFlip[] = []
+
+    for (let unit = 0; unit < Math.max(before.length, after.length); unit++) {
+      const chars = flapSequence(flapChar(before[unit] ?? " "), flapChar(after[unit] ?? " "))
+      if (chars.length > 0) rowFlips.push({ row, unit, chars, startMs: 0, flapMs: 0 })
+    }
+    if (rowFlips.length === 0) continue
+
+    const rowStart = Math.max(0, rowStartMs(row, changedRows++))
+    for (const flip of rowFlips) {
+      // No unit may start so late that its flaps would have to fall faster than the eye
+      // can follow: the second half of the budget is for flipping, not for waiting.
+      const start = Math.min(rowStart + flip.unit * timing.unitStaggerMs + random() * timing.jitterMs, timing.budgetMs / 2)
+      const usual = timing.flapMs * (1 + (random() * 2 - 1) * timing.flapVariation)
+
+      flip.startMs = start
+      flip.flapMs = Math.min(usual, (timing.budgetMs - start) / flip.chars.length)
+    }
+    flips.push(...rowFlips)
+  }
+  return flips
+}
+
+/** When the last flap of a plan has come to rest; 0 for a plan in which nothing moves. */
+export function planDuration(flips: readonly UnitFlip[]): number {
+  return flips.reduce((end, flip) => Math.max(end, flip.startMs + flip.chars.length * flip.flapMs), 0)
+}

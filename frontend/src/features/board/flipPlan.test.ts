@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest"
+
+import { blankRow, DESKTOP_BOARD, MOBILE_BOARD } from "@/features/board/boardRows"
+import { FLAP_CHARS, flapSequence } from "@/features/board/flapSequence"
+import { FLIP_TIMING, planDuration, planFlips, type FlipTiming } from "@/features/board/flipPlan"
+
+/** A generator that returns the same numbers on every run, so a failing test fails every time. */
+function seeded(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (state * 1_664_525 + 1_013_904_223) % 4_294_967_296
+    return state / 4_294_967_296
+  }
+}
+
+const NO_CHANCE: FlipTiming = { ...FLIP_TIMING, jitterMs: 0, flapVariation: 0 }
+
+describe("planFlips", () => {
+  it("plans nothing when the board already shows the text", () => {
+    expect(planFlips(["HKG-JFK", "PVG-HKG"], ["HKG-JFK", "PVG-HKG"])).toEqual([])
+    expect(planFlips([], [])).toEqual([])
+  })
+
+  it("only moves the units whose character changes", () => {
+    const flips = planFlips(["62A", "48A"], ["61A", "48C"], { random: seeded(1) })
+
+    expect(flips.map((flip) => [flip.row, flip.unit])).toEqual([
+      [0, 1],
+      [1, 2],
+    ])
+  })
+
+  it("takes each unit through every flap on the way", () => {
+    const flips = planFlips(["X9 "], ["B A"], { random: seeded(2) })
+
+    expect(flips.map((flip) => flip.chars)).toEqual([flapSequence("X", "B"), flapSequence("9", " "), flapSequence(" ", "A")])
+    expect(flips[0].chars.at(-1)).toBe("B")
+    expect(flips[0].chars.slice(0, 3)).toEqual(["Y", "Z", "0"])
+  })
+
+  it("treats a missing row or unit as blank", () => {
+    expect(planFlips([], ["AB"], { timing: NO_CHANCE }).map((flip) => flip.chars)).toEqual([["A"], ["A", "B"]])
+    expect(planFlips(["AB"], ["A"], { timing: NO_CHANCE }).map((flip) => [flip.unit, flip.chars.at(-1)])).toEqual([
+      [1, " "],
+    ])
+  })
+
+  it("shows a character the board has no flap for as a blank", () => {
+    expect(planFlips(["é"], ["A"], { timing: NO_CHANCE }).map((flip) => flip.chars)).toEqual([["A"]])
+    expect(planFlips(["A"], ["海"], { timing: NO_CHANCE })[0].chars.at(-1)).toBe(" ")
+  })
+
+  it("starts the units of a row from left to right", () => {
+    const [first, second, third] = planFlips(["   "], ["ABC"], { timing: NO_CHANCE })
+
+    expect(first.startMs).toBe(0)
+    expect(second.startMs).toBe(NO_CHANCE.unitStaggerMs)
+    expect(third.startMs).toBe(2 * NO_CHANCE.unitStaggerMs)
+  })
+
+  it("keeps a unit's place in the row when its neighbours do not move", () => {
+    const [only] = planFlips(["AAAAA"], ["AAAAB"], { timing: NO_CHANCE })
+    expect(only.startMs).toBe(4 * NO_CHANCE.unitStaggerMs)
+  })
+
+  it("starts the rows that change one after the other, from the top", () => {
+    const flips = planFlips(["A", "A", "A", "A"], ["B", "A", "B", "B"], { timing: NO_CHANCE })
+
+    // The row that stays as it is does not hold up the ones below it.
+    expect(flips.map((flip) => [flip.row, flip.startMs])).toEqual([
+      [0, 0],
+      [2, NO_CHANCE.rowStaggerMs],
+      [3, 2 * NO_CHANCE.rowStaggerMs],
+    ])
+  })
+
+  it("lets the caller say when each row starts", () => {
+    const flips = planFlips(["A", "A", "A"], ["B", "B", "B"], {
+      timing: NO_CHANCE,
+      rowStartMs: (row, order) => (row === 0 ? 600 : (order - 1) * 50),
+    })
+
+    expect(flips.map((flip) => flip.startMs)).toEqual([600, 0, 50])
+  })
+
+  it("adds a little chance to the start and to the speed of each unit", () => {
+    const flips = planFlips([blankRow(DESKTOP_BOARD)], ["B".repeat(54)], { random: seeded(3) })
+
+    const lateness = flips.map((flip) => flip.startMs - flip.unit * FLIP_TIMING.unitStaggerMs)
+    for (const late of lateness) {
+      expect(late).toBeGreaterThanOrEqual(0)
+      expect(late).toBeLessThan(FLIP_TIMING.jitterMs)
+    }
+    expect(new Set(lateness.map((late) => Math.round(late))).size).toBeGreaterThan(5)
+
+    for (const flip of flips) {
+      expect(flip.flapMs).toBeGreaterThanOrEqual(60)
+      expect(flip.flapMs).toBeLessThanOrEqual(80)
+    }
+    expect(new Set(flips.map((flip) => Math.round(flip.flapMs))).size).toBeGreaterThan(5)
+  })
+
+  it("is the same plan for the same random numbers", () => {
+    const from = [blankRow(MOBILE_BOARD)]
+    const to = ["CX844 NEW YORK    2026-09-19"]
+    expect(planFlips(from, to, { random: seeded(4) })).toEqual(planFlips(from, to, { random: seeded(4) }))
+  })
+
+  it("runs a unit faster when it would not be done in time otherwise", () => {
+    // From A all the way round to the blank is 40 flaps: 2.8 seconds at the usual speed.
+    const [early, late] = planFlips(["A", "A"], [" ", " "], {
+      timing: NO_CHANCE,
+      rowStartMs: (row) => row * 1000,
+    })
+
+    expect(early.chars).toHaveLength(40)
+    expect(early.flapMs).toBe(NO_CHANCE.flapMs)
+    expect(late.flapMs).toBe((NO_CHANCE.budgetMs - 1000) / 40)
+    expect(late.flapMs).toBeLessThan(NO_CHANCE.flapMs)
+  })
+
+  it("never lets a unit wait through more than half of the budget", () => {
+    const [flip] = planFlips(["A"], ["B"], { timing: NO_CHANCE, rowStartMs: () => 10_000 })
+
+    expect(flip.startMs).toBe(NO_CHANCE.budgetMs / 2)
+    expect(flip.startMs + flip.flapMs).toBeLessThanOrEqual(NO_CHANCE.budgetMs)
+  })
+
+  it("has the whole board at rest within three seconds, whatever it shows", () => {
+    expect(FLIP_TIMING.budgetMs).toBe(3000)
+
+    for (const layout of [DESKTOP_BOARD, MOBILE_BOARD]) {
+      const blank = Array.from({ length: layout.rows }, () => blankRow(layout))
+      // Every character of the drum as a target, and as a starting point.
+      const all = (shift: number) =>
+        blank.map((row, index) =>
+          Array.from(row, (_, unit) => FLAP_CHARS[(unit * 7 + index * 3 + shift) % FLAP_CHARS.length]).join(""),
+        )
+
+      for (const [from, to] of [
+        [blank, all(0)],
+        [all(0), blank],
+        [all(0), all(40)],
+        [all(5), all(4)],
+      ]) {
+        for (const seed of [1, 2, 3, 4, 5]) {
+          const flips = planFlips(from, to, { random: seeded(seed) })
+          expect(flips.length).toBeGreaterThan(0)
+          expect(planDuration(flips)).toBeLessThanOrEqual(FLIP_TIMING.budgetMs + 1e-6)
+          for (const flip of flips) {
+            expect(flip.startMs).toBeGreaterThanOrEqual(0)
+            // Even the busiest unit keeps to a speed the eye can follow.
+            expect(flip.flapMs).toBeGreaterThan(30)
+          }
+        }
+      }
+    }
+  })
+
+  it("still finishes in time when a new row starts late", () => {
+    const blank = Array.from({ length: 8 }, () => blankRow(DESKTOP_BOARD))
+    const nines = blank.map((row) => "9".repeat(row.length))
+    const flips = planFlips(nines, blank.map((row) => "8".repeat(row.length)), {
+      random: seeded(6),
+      rowStartMs: (row, order) => (row === 0 ? 600 : (order - 1) * 50),
+    })
+
+    expect(planDuration(flips)).toBeLessThanOrEqual(FLIP_TIMING.budgetMs + 1e-6)
+  })
+})
+
+describe("planDuration", () => {
+  it("is when the last flap has come to rest", () => {
+    expect(planDuration([])).toBe(0)
+    expect(
+      planDuration([
+        { row: 0, unit: 0, chars: ["A", "B"], startMs: 100, flapMs: 70 },
+        { row: 0, unit: 1, chars: ["A"], startMs: 500, flapMs: 60 },
+      ]),
+    ).toBe(560)
+  })
+})
