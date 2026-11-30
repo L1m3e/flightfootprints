@@ -162,6 +162,18 @@
   }
 }
 
+/*
+ * On a narrow board the flaps are only some 14 pixels high, and a seam of one pixel
+ * across the middle takes the bar out of a 9, an 8 or a G: 09-19 reads 00-10. There the
+ * seam is drawn on the flap behind the character instead of across it.
+ */
+@container (max-width: 900px) {
+  .board-rows {
+    --flap-seam: 0px;
+    --flap-crease: 1px;
+  }
+}
+
 .board-row,
 .board-headings {
   display: flex;
@@ -279,6 +291,8 @@
   align-items: flex-start;
   border-radius: var(--flap-radius, 2px) var(--flap-radius, 2px) 0 0;
   background: linear-gradient(#2a2a2e, var(--board-flap));
+  /* The seam of a small flap (see below): a line on the flap, behind its character. */
+  box-shadow: inset 0 calc(-1 * var(--flap-crease, 0px)) 0 var(--board-seam);
 }
 
 .flap-lower {
