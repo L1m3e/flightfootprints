@@ -153,6 +153,41 @@ gives the year's number of flights and distance. A card shows the route, the dis
 whatever else was recorded about the flight, and links to it on the map. A line above the
 timeline sums up the whole log.
 
+## The board
+
+Above the timeline the home page has a split-flap board of the kind airports had in the
+last century, with the most recent flights: eight on a wide screen, five on a phone. What
+is on the flaps is always English capitals, as on the board of an international airport,
+whatever language the site is in.
+
+| Column             | Shows                                              | On a phone |
+| ------------------ | -------------------------------------------------- | ---------- |
+| 航班 FLIGHT        | Airline code and number, apart: `CX` `844`         | yes        |
+| 航线 ROUTE         | The two airports: `HKG-JFK`                        |            |
+| 目的地 DESTINATION | The city flown to: `NEW YORK`, `SHANGHAI-PUDONG`   | yes        |
+| 日期 DATE          | `2026-09-19`                                       | yes        |
+| 机型 TYPE          | ICAO type code: `A359`                             |            |
+| 座位 SEAT          | `62A`                                              |            |
+| 备注 REMARK        | `ARRIVED`, or `PLANNED` for a flight still to come |            |
+
+Every character sits on its own unit, and a unit can only turn one way through its drum
+(blank, A to Z, 0 to 9, `-` `.` `/` `:`), so changing a character flips through all the
+ones in between. A whole board is at rest within three seconds.
+
+- The first time in a browser session the rows flip in from blank. After that the board is
+  simply there; a button flips it again.
+- After adding a flight, the rows above it stay, the rows below each turn into the one
+  above, and the new row comes last. Its lamp blinks green and its remark says `NEW` in
+  amber for a few seconds. After changing a flight, its row flips in again, marked
+  `UPDATED`.
+- A switch turns on the clatter of the flaps. It is off by default, and made on the spot
+  with Web Audio; there is no audio file.
+- With "reduce motion" set in the system, nothing flips and nothing sounds: the text is
+  put up at once.
+
+The pieces are in `frontend/src/features/board/`: the rules for the text and the order of
+the flaps are plain functions with tests, and `FlapEngine` moves the flaps outside React.
+
 ## Statistics
 
 The statistics page shows:
@@ -277,7 +312,7 @@ arrived. [CHANGELOG.md](CHANGELOG.md) lists what each version changed and explai
 which part of the number goes up.
 
 To release a version: change the number in `VERSION`, describe the changes at the top of
-`CHANGELOG.md`, commit both, and tag the commit (`git tag v0.3.1`).
+`CHANGELOG.md`, commit both, and tag the commit (`git tag v0.4.0`).
 
 ## Roadmap
 
@@ -287,6 +322,7 @@ To release a version: change the number in `VERSION`, describe the changes at th
 - [x] Contributors page that an administrator edits on the site
 - [x] World map with great-circle routes
 - [x] Statistics page and timeline
+- [x] Split-flap board of the latest flights on the home page, and a link preview image
 - [ ] Aircraft side views with airline liveries (postponed; a first attempt is on the `aircraft-drawings` branch)
 - [x] Dockerfile, production Compose file and deployment guide
 
@@ -298,5 +334,7 @@ To release a version: change the number in `VERSION`, describe the changes at th
 - Map rendering: [MapLibre GL JS](https://maplibre.org/), BSD 3-Clause License
 - Charts: [Recharts](https://recharts.org/), MIT License
 - UI components: [shadcn/ui](https://ui.shadcn.com/) and [Base UI](https://base-ui.com/), MIT License
-- Typeface: [Geist](https://vercel.com/font), SIL Open Font License 1.1
+- Typefaces: [Geist](https://vercel.com/font) for the site and
+  [Barlow Condensed](https://github.com/jpt/barlow) for the board, both under the SIL Open
+  Font License 1.1 and served from the site itself
 - Icons: [Lucide](https://lucide.dev/), ISC License

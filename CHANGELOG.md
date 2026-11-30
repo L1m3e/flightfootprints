@@ -9,6 +9,37 @@ Version numbers have three parts, `MAJOR.MINOR.PATCH`:
 - **MINOR** (0.2.1 to 0.3.0): something new, or a change to the database or the API.
 - **MAJOR** (1.0.0): reserved for the day the site is considered complete.
 
+## 0.4.0 (2026-11-29)
+
+### Added
+
+- **A split-flap board on the home page.** Above the timeline there is a black board like
+  the ones airports had in the last century, with the most recent flights: eight on a wide
+  screen (flight, route, destination, date, aircraft type, seat, remark) and five on a
+  phone (flight, destination, date). Every character is on a flap of its own. What the
+  flaps say is always in English capitals, whatever language the site is in.
+- **It flips like a real one.** A unit can only turn one way, so changing a character
+  passes through every character in between. Units start one after the other from left to
+  right, each at a slightly different speed, and the whole board is at rest within three
+  seconds. The rows flip in once per browser session; a button flips them again.
+- **A new flight is announced.** After adding a flight the rows above it stay, the rows
+  below move down one by one, and the new row flips in last. Its lamp blinks green and its
+  remark says NEW in amber, then turns to ARRIVED. After changing a flight its row flips in
+  again, marked UPDATED. A flight dated in the future says PLANNED.
+- **The clatter of the flaps**, if you turn it on with the switch on the board. It is off
+  by default and made by the browser on the spot; the site contains no audio file.
+- **A picture for links to the site.** Pasting the address into a chat or a post now shows
+  the board spelling FLIGHT FOOTPRINTS. `node scripts/generate-og-image.mjs` draws it again.
+
+### Changed
+
+- After saving a flight the address is `/?new=<id>` or `/?updated=<id>` for a moment, and
+  `/` again as soon as the board has shown the flight.
+- With "reduce motion" switched on in the system, the board does not flip and makes no
+  sound: its text is put up at once.
+- The board is set in Barlow Condensed (SIL Open Font License), served from the site
+  itself like the other typeface.
+
 ## 0.3.1 (2026-11-25)
 
 ### Fixed
