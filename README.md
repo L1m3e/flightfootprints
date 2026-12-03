@@ -176,9 +176,14 @@ list (see [Airport data](#airport-data)).
 
 Every character sits on its own unit, and a unit can only turn one way through its drum
 (blank, A to Z, 0 to 9, `-` `.` `/` `:`), so changing a character flips through all the
-ones in between. Each unit runs at its own pace of about 70 ms a flap and stops when its
-own flaps are through, so the letters settle first and the digits, which sit behind the
-whole alphabet on the drum, last. A whole board takes about four seconds.
+ones in between. The units of the date have a drum of their own with the digits and the
+hyphen only, like the number modules of a real board, so a date flips through digits to
+its digits and not through the alphabet first.
+
+Each unit runs at its own pace of about 70 ms a flap and stops when its own flaps are
+through: the dates settle first, then the letters, and digits on a full drum (a flight
+number, a seat) last, because there they sit behind the whole alphabet. A whole board
+takes about three and a half seconds.
 
 - The first time in a browser session the rows flip in from blank. After that the board is
   simply there; a button flips it again.

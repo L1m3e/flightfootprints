@@ -21,10 +21,13 @@ Two changes to the split-flap board, after the first days of using it.
   several airports serve has the code of the airport after it (`SHANGHAI-PVG`,
   `NEW YORK-JFK`). That is shorter, and it fits the phone board, which could only show
   `SHANGHAI` before. The link preview image shows the new texts.
+- **Dates flip through digits only.** The ten units of a date have a drum of their own
+  with the digits and the hyphen, like the number modules of a real board. They used to
+  share the full drum, on which every digit sits behind the whole alphabet: a date ran
+  through 26 letters before its first digit showed.
 - **The board takes the time its flaps need.** A full board used to be forced to finish in
   three seconds; it now takes about three and a half, and a new flight about four. No unit
-  is sped up any more: each one stops when its own flaps are through, the letters first and
-  the digits last.
+  is sped up any more: each one stops when its own flaps are through.
 
 ### Fixed
 

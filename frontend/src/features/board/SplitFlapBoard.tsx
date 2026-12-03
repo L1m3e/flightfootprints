@@ -30,6 +30,7 @@ import {
 import {
   boardRows,
   DESKTOP_BOARD,
+  drumsOf,
   flapCount,
   MOBILE_BOARD,
   type BoardColumn,
@@ -229,7 +230,7 @@ function BoardFlaps({
 
   useLayoutEffect(() => {
     if (!element.current) return
-    const engine = new FlapEngine(element.current)
+    const engine = new FlapEngine(element.current, drumsOf(layout))
     // Silent unless the visitor has turned the sound on.
     engine.onFlaps = flapSound.flaps
     board.current = { engine, primed: false, opened: false, text: null }

@@ -1,6 +1,7 @@
 import { aircraftTypeOf } from "@/features/aircraft/aircraftTypes"
 import { fitToWidth, toBoardText } from "@/features/board/boardText"
 import { CITIES_WITH_SEVERAL_AIRPORTS } from "@/features/board/citiesWithSeveralAirports"
+import { DIGIT_FLAPS, FLAP_CHARS } from "@/features/board/flapSequence"
 import type { Airport, Flight } from "@/features/flights/api"
 
 export type BoardColumnId = "flight" | "route" | "destination" | "date" | "type" | "seat" | "remark"
@@ -19,6 +20,12 @@ export interface BoardColumn {
    * between them: the flight column shows the airline code and the number apart.
    */
   groups: readonly number[]
+  /**
+   * The drum of the column's units, where it is not the full one. The date has units with
+   * digits only, like the number modules of a real board: its flaps go through digits to
+   * their digit, not through the alphabet first.
+   */
+  drum?: string
 }
 
 export interface BoardLayout {
@@ -28,7 +35,7 @@ export interface BoardLayout {
 }
 
 const FLIGHT: BoardColumn = { id: "flight", zh: "航班", en: "FLIGHT", groups: [2, 4] }
-const DATE: BoardColumn = { id: "date", zh: "日期", en: "DATE", groups: [10] }
+const DATE: BoardColumn = { id: "date", zh: "日期", en: "DATE", groups: [10], drum: DIGIT_FLAPS }
 
 /** The board on a screen with room for it: 54 flaps to a row. */
 export const DESKTOP_BOARD: BoardLayout = {
@@ -64,6 +71,13 @@ export type Remark = (typeof REMARK)[keyof typeof REMARK]
 /** How many flaps one row of the board has. */
 export function flapCount(layout: BoardLayout): number {
   return layout.columns.reduce((count, column) => count + column.groups.reduce((sum, flaps) => sum + flaps, 0), 0)
+}
+
+/** The drum of every unit of a row, from left to right. */
+export function drumsOf(layout: BoardLayout): string[] {
+  return layout.columns.flatMap((column) =>
+    column.groups.flatMap((flaps) => Array.from({ length: flaps }, () => column.drum ?? FLAP_CHARS)),
+  )
 }
 
 /**

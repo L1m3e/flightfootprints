@@ -1,4 +1,4 @@
-import { flapChar, flapSequence } from "@/features/board/flapSequence"
+import { FLAP_CHARS, flapChar, flapSequence } from "@/features/board/flapSequence"
 
 /** The rhythm of a flip. Times are in milliseconds. */
 export interface FlipTiming {
@@ -31,8 +31,9 @@ export interface FlipTiming {
  * The rhythm of the board. The budget follows from the other numbers: the unit that takes
  * longest starts about 1.3 seconds in (the last unit of a new row) and has 40 flaps of at
  * most 78 ms to go through, which is 4.4 seconds. So nothing is ever sped up, and each
- * unit stops when its own flaps are through: the letters after a second or two, the
- * digits (which sit behind the whole alphabet on the drum) last.
+ * unit stops when its own flaps are through: the dates first (their drum has digits
+ * only), the letters after a second or two, and digits on a full drum, as in a flight
+ * number, last, because there they sit behind the whole alphabet.
  *
  * The budget used to be three seconds. That made every unit with digits run fast and
  * come to rest in the same instant, which looked as if the flip had been cut off.
@@ -67,6 +68,11 @@ export interface FlipPlanOptions {
    * them. The default starts them one stagger apart, from the top.
    */
   rowStartMs?: (row: number, order: number) => number
+  /**
+   * The drum of each unit of a row, from left to right. A unit that is not listed has the
+   * full drum. The units of a date have one with digits only (see boardRows.ts).
+   */
+  drums?: readonly string[]
 }
 
 /**
@@ -93,7 +99,8 @@ export function planFlips(from: readonly string[], to: readonly string[], option
     const rowFlips: UnitFlip[] = []
 
     for (let unit = 0; unit < Math.max(before.length, after.length); unit++) {
-      const chars = flapSequence(flapChar(before[unit] ?? " "), flapChar(after[unit] ?? " "))
+      const drum = options.drums?.[unit] ?? FLAP_CHARS
+      const chars = flapSequence(flapChar(before[unit] ?? " ", drum), flapChar(after[unit] ?? " ", drum), drum)
       if (chars.length > 0) rowFlips.push({ row, unit, chars, startMs: 0, flapMs: 0 })
     }
     if (rowFlips.length > 0) moving.push(rowFlips)

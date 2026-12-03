@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { blankRow, DESKTOP_BOARD, MOBILE_BOARD } from "@/features/board/boardRows"
-import { FLAP_CHARS, flapSequence } from "@/features/board/flapSequence"
+import { DIGIT_FLAPS, FLAP_CHARS, flapSequence } from "@/features/board/flapSequence"
 import { FLIP_TIMING, planDuration, planFlips, type FlipTiming } from "@/features/board/flipPlan"
 
 /** A generator that returns the same numbers on every run, so a failing test fails every time. */
@@ -100,7 +100,7 @@ describe("planFlips", () => {
   })
 
   it("adds a little chance to the start and to the speed of each unit", () => {
-    const flips = planFlips([blankRow(DESKTOP_BOARD)], ["B".repeat(54)], { random: seeded(3) })
+    const flips = planFlips([blankRow(DESKTOP_BOARD)], ["B".repeat(blankRow(DESKTOP_BOARD).length)], { random: seeded(3) })
 
     const lateness = flips.map((flip) => flip.startMs - flip.unit * FLIP_TIMING.unitStaggerMs)
     for (const late of lateness) {
@@ -203,14 +203,58 @@ describe("planFlips", () => {
       for (const flip of flips) expect(flip.flapMs).toBeGreaterThanOrEqual(fastestUsual - 1e-9)
     })
 
-    it("lets the units of a date stop one after the other, not all at once", () => {
-      // A date from blank: each unit goes through the alphabet first and then as far into
-      // the digits as its own digit is, so 0 is there before 9 and the hyphens come last.
-      const flips = planFlips(["          "], ["2026-09-19"], { timing: NO_CHANCE })
+    it("lets units with digits stop one after the other, not all at once", () => {
+      // Digits on a full drum (a flight number, a seat) sit behind the alphabet: each unit
+      // goes through all the letters and then as far into the digits as its own digit is.
+      const flips = planFlips(["     "], ["01359"], { timing: NO_CHANCE })
       const landing = flips.map((flip) => Math.round(flip.startMs + flip.chars.length * flip.flapMs))
 
-      expect(new Set(landing).size).toBeGreaterThanOrEqual(8)
+      expect(new Set(landing).size).toBe(5)
       expect(Math.max(...landing) - Math.min(...landing)).toBeGreaterThan(500)
+    })
+  })
+
+  describe("with a drum for each unit", () => {
+    const date = "2026-09-19"
+    const digits = Array.from(date, () => DIGIT_FLAPS)
+
+    it("takes a date through digits only", () => {
+      const flips = planFlips([" ".repeat(date.length)], [date], { timing: NO_CHANCE, drums: digits })
+
+      expect(flips.map((flip) => flip.chars.length)).toEqual([3, 1, 3, 7, 11, 1, 10, 11, 2, 10])
+      for (const flip of flips) {
+        for (const char of flip.chars) expect(DIGIT_FLAPS).toContain(char)
+      }
+      expect(flips[0].chars).toEqual(["0", "1", "2"])
+    })
+
+    it("has the date there long before a unit on the full drum would reach a digit", () => {
+      const onDigits = planDuration(planFlips([" ".repeat(date.length)], [date], { timing: NO_CHANCE, drums: digits }))
+      const onFullDrum = planDuration(planFlips([" ".repeat(date.length)], [date], { timing: NO_CHANCE }))
+
+      // Eleven flaps at most, against 37 for the hyphen behind the alphabet and the digits.
+      expect(onDigits).toBeLessThan(1000)
+      expect(onFullDrum).toBeGreaterThan(2500)
+    })
+
+    it("changes one date into another without leaving the digits", () => {
+      const flips = planFlips(["2026-09-19"], ["2026-11-20"], { timing: NO_CHANCE, drums: digits })
+
+      // 0 to 1, 9 to 1, 1 to 2 and 9 to 0: the two that go down pass the hyphen and the blank flap.
+      expect(flips.map((flip) => flip.chars.join(""))).toEqual(["1", "- 01", "2", "- 0"])
+    })
+
+    it("uses the full drum for a unit that has none of its own", () => {
+      const flips = planFlips(["  "], ["2A"], { timing: NO_CHANCE, drums: [DIGIT_FLAPS] })
+
+      expect(flips[0].chars).toEqual(["0", "1", "2"])
+      expect(flips[1].chars).toEqual(["A"])
+    })
+
+    it("shows a character the unit's drum does not carry as a blank", () => {
+      // A letter where a number module stands: there is no flap for it.
+      expect(planFlips(["5"], ["X"], { timing: NO_CHANCE, drums: [DIGIT_FLAPS] })[0].chars.at(-1)).toBe(" ")
+      expect(planFlips([" "], ["X"], { timing: NO_CHANCE, drums: [DIGIT_FLAPS] })).toEqual([])
     })
   })
 })

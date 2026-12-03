@@ -1,4 +1,4 @@
-import { flapChar } from "@/features/board/flapSequence"
+import { FLAP_CHARS, flapChar } from "@/features/board/flapSequence"
 import { planFlips, type FlipPlanOptions, type UnitFlip } from "@/features/board/flipPlan"
 
 /**
@@ -69,6 +69,8 @@ function textOf(element: Element): Text {
  */
 export class FlapEngine {
   private readonly units: Unit[][]
+  /** The drum of each unit of a row, from left to right; the full drum where none is given. */
+  private readonly drums: readonly string[]
   private flipping: Unit[] = []
   /** Milliseconds of flipping since the current flip began. Stands still while the page is hidden. */
   private clock = 0
@@ -78,7 +80,12 @@ export class FlapEngine {
   /** Called once per frame in which flaps started to fall, with their number. */
   onFlaps: ((count: number) => void) | null = null
 
-  constructor(board: Element) {
+  /**
+   * @param board the element that contains the rows
+   * @param drums the drum of each unit of a row, for the units that do not have the full one
+   */
+  constructor(board: Element, drums: readonly string[] = []) {
+    this.drums = drums
     this.units = Array.from(board.querySelectorAll(".board-row"), (row) =>
       Array.from(row.querySelectorAll(".flap"), (flap) => {
         const leaf = flap.children[2] as HTMLElement
@@ -109,7 +116,7 @@ export class FlapEngine {
     this.stop(false)
     this.units.forEach((row, rowIndex) => {
       row.forEach((unit, unitIndex) => {
-        unit.char = flapChar(rows[rowIndex]?.[unitIndex] ?? " ")
+        unit.char = flapChar(rows[rowIndex]?.[unitIndex] ?? " ", this.drums[unitIndex] ?? FLAP_CHARS)
         this.rest(unit)
       })
     })
@@ -128,7 +135,7 @@ export class FlapEngine {
 
     const shown = this.units.map((row) => row.map((unit) => unit.char).join(""))
     const wanted = this.units.map((row, index) => (rows[index] ?? "").slice(0, row.length))
-    const flips = planFlips(shown, wanted, options)
+    const flips = planFlips(shown, wanted, { ...options, drums: this.drums })
     if (flips.length === 0) return Promise.resolve(true)
 
     this.flipping = flips.map((flip) => {

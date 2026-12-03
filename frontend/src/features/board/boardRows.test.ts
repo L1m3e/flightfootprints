@@ -7,13 +7,14 @@ import {
   columnRange,
   DESKTOP_BOARD,
   destinationText,
+  drumsOf,
   flapCount,
   MOBILE_BOARD,
   REMARK,
   remarkOf,
   splitFlightNo,
 } from "@/features/board/boardRows"
-import { FLAP_CHARS } from "@/features/board/flapSequence"
+import { DIGIT_FLAPS, FLAP_CHARS } from "@/features/board/flapSequence"
 import type { Airport, Flight } from "@/features/flights/api"
 
 /** An airport in a country ("XX") in which no city is known to have several airports. */
@@ -73,6 +74,27 @@ describe("the layouts", () => {
     for (const remark of Object.values(REMARK)) {
       expect(remark.length).toBeLessThanOrEqual(end - start)
     }
+  })
+})
+
+describe("drumsOf", () => {
+  it("gives the units of the date a drum with digits only, and every other unit the full one", () => {
+    for (const layout of [DESKTOP_BOARD, MOBILE_BOARD]) {
+      const drums = drumsOf(layout)
+      const [start, end] = columnRange(layout, "date")!
+
+      expect(drums).toHaveLength(flapCount(layout))
+      drums.forEach((drum, unit) => {
+        expect(drum).toBe(unit >= start && unit < end ? DIGIT_FLAPS : FLAP_CHARS)
+      })
+    }
+  })
+
+  it("has a flap for every character a row can put on a unit", () => {
+    const drums = drumsOf(DESKTOP_BOARD)
+    const row = boardRow(flight({ flightDate: "2027-12-31" }), DESKTOP_BOARD, REMARK.updated)
+
+    Array.from(row).forEach((char, unit) => expect(drums[unit]).toContain(char))
   })
 })
 
