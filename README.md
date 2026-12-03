@@ -164,11 +164,15 @@ whatever language the site is in.
 | ------------------ | -------------------------------------------------- | ---------- |
 | 航班 FLIGHT        | Airline code and number, apart: `CX` `844`         | yes        |
 | 航线 ROUTE         | The two airports: `HKG-JFK`                        |            |
-| 目的地 DESTINATION | The city flown to: `NEW YORK`, `SHANGHAI-PUDONG`   | yes        |
+| 目的地 DESTINATION | The city flown to: `HONG KONG`, `SHANGHAI-PVG`     | yes        |
 | 日期 DATE          | `2026-09-19`                                       | yes        |
 | 机型 TYPE          | ICAO type code: `A359`                             |            |
 | 座位 SEAT          | `62A`                                              |            |
 | 备注 REMARK        | `ARRIVED`, or `PLANNED` for a flight still to come |            |
+
+A city that several airports serve is written with the code of the airport, as in
+`SHANGHAI-PVG` and `NEW YORK-JFK`; which cities those are is worked out from the airport
+list (see [Airport data](#airport-data)).
 
 Every character sits on its own unit, and a unit can only turn one way through its drum
 (blank, A to Z, 0 to 9, `-` `.` `/` `:`), so changing a character flips through all the
@@ -278,6 +282,11 @@ node scripts/update-airports.mjs
 
 The backend reads the CSV only while its `airports` table is empty, so an existing
 database keeps the airports it already has.
+
+The same script writes `frontend/src/features/board/citiesWithSeveralAirports.ts`, the
+list of cities that more than one airport of the file serves; the board on the home page
+needs it to decide where a city's name is not enough. To write only that list again,
+without downloading anything: `node scripts/update-airports.mjs --cities-only`.
 
 OurAirports has no Chinese names. The city names that the Chinese pages show come from a
 second file, `backend/src/main/resources/data/airport-cities-zh.csv`, with one line per

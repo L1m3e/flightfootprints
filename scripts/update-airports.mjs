@@ -5,11 +5,17 @@
  * Source:  https://ourairports.com/data/  (released into the public domain)
  * Output:  backend/src/main/resources/data/airports.csv
  *          columns: iata, name, city, country, lat, lon
+ *          frontend/src/features/board/citiesWithSeveralAirports.ts
+ *          the cities that more than one of those airports serves; the board on the
+ *          home page writes such a city with the airport's code (SHANGHAI-PVG)
  *
  * Kept:    large_airport and medium_airport rows with a valid three-letter IATA code.
  *
  * Usage:   node scripts/update-airports.mjs
  *          node scripts/update-airports.mjs --input ~/Downloads/airports.csv
+ *          node scripts/update-airports.mjs --cities-only
+ *              downloads nothing: reads the airports file as it is and only writes
+ *              the list of cities again
  *
  * Needs Node 22 or newer and has no dependencies.
  */
@@ -22,6 +28,7 @@ const SOURCE_URL = "https://davidmegginson.github.io/ourairports-data/airports.c
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_OUTPUT = resolve(REPO_ROOT, "backend/src/main/resources/data/airports.csv");
+const CITIES_OUTPUT = resolve(REPO_ROOT, "frontend/src/features/board/citiesWithSeveralAirports.ts");
 
 // Order matters: when two rows claim the same IATA code, the earlier type wins.
 const KEPT_TYPES = ["large_airport", "medium_airport"];
@@ -139,13 +146,64 @@ async function readSource(inputPath) {
   return { text: await response.text(), origin: SOURCE_URL };
 }
 
+/**
+ * The city of an airport as the key the board looks it up by: country and city in
+ * capitals, without what OurAirports adds in brackets. "Shanghai (Pudong)" in CN is
+ * "CN:SHANGHAI". The frontend builds the same key (cityKey in boardRows.ts).
+ */
+function cityKey(airport) {
+  return `${airport.country}:${airport.city.split(/[(（]/)[0].trim().toUpperCase()}`;
+}
+
+/** The keys of the cities that two or more of the airports serve, in alphabetical order. */
+function citiesWithSeveralAirports(airports) {
+  const counts = new Map();
+  for (const airport of airports) {
+    if (airport.city.trim() === "") continue;
+    const key = cityKey(airport);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts].filter(([, count]) => count > 1).map(([key]) => key).sort();
+}
+
+/** Writes the list of cities as a TypeScript module for the frontend. */
+async function writeCities(airports, path) {
+  const cities = citiesWithSeveralAirports(airports);
+  const lines = [
+    "// Written by scripts/update-airports.mjs from backend/src/main/resources/data/airports.csv.",
+    "// Do not edit by hand: run `node scripts/update-airports.mjs --cities-only` instead.",
+    "",
+    "/**",
+    " * The cities that more than one airport of the list serves, as \"COUNTRY:CITY\" in",
+    " * capitals. On the board such a city is written with the code of the airport",
+    " * (SHANGHAI-PVG), because its name alone does not say where the flight landed.",
+    " */",
+    "export const CITIES_WITH_SEVERAL_AIRPORTS: ReadonlySet<string> = new Set([",
+    ...cities.map((city) => `  ${JSON.stringify(city)},`),
+    "])",
+    "",
+  ];
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, lines.join("\n"), "utf8");
+  console.log(`Wrote ${path} (${cities.length} cities with several airports)`);
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
       input: { type: "string" },
       output: { type: "string", default: DEFAULT_OUTPUT },
+      "cities-output": { type: "string", default: CITIES_OUTPUT },
+      "cities-only": { type: "boolean", default: false },
     },
   });
+
+  if (values["cities-only"]) {
+    const kept = toObjects(parseCsv(await readFile(values.output, "utf8")));
+    console.log(`Read ${kept.length.toLocaleString("en-US")} airports from ${values.output}`);
+    await writeCities(kept, values["cities-output"]);
+    return;
+  }
 
   const { text, origin } = await readSource(values.input);
   const sourceRows = toObjects(parseCsv(text.replace(/^﻿/, "")));
@@ -196,6 +254,8 @@ async function main() {
   if (duplicates > 0) dropped.push(`${duplicates} duplicate IATA code`);
   if (dropped.length > 0) console.log(`Dropped: ${dropped.join(", ")}`);
   console.log(`Wrote ${values.output}`);
+
+  await writeCities(airports, values["cities-output"]);
 }
 
 main().catch((error) => {

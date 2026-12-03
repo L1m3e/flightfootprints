@@ -6,6 +6,7 @@ import {
   boardRows,
   columnRange,
   DESKTOP_BOARD,
+  destinationText,
   flapCount,
   MOBILE_BOARD,
   REMARK,
@@ -15,13 +16,15 @@ import {
 import { FLAP_CHARS } from "@/features/board/flapSequence"
 import type { Airport, Flight } from "@/features/flights/api"
 
-function airport(iata: string, city: string | null): Airport {
-  return { iata, name: `${iata} Airport`, city, cityZh: null, country: "XX", lat: 0, lon: 0 }
+/** An airport in a country ("XX") in which no city is known to have several airports. */
+function airport(iata: string, city: string | null, country = "XX"): Airport {
+  return { iata, name: `${iata} Airport`, city, cityZh: null, country, lat: 0, lon: 0 }
 }
 
-const HKG = airport("HKG", "Hong Kong")
-const JFK = airport("JFK", "New York")
-const PVG = airport("PVG", "Shanghai (Pudong)")
+const HKG = airport("HKG", "Hong Kong", "HK")
+const JFK = airport("JFK", "New York", "US")
+const PVG = airport("PVG", "Shanghai (Pudong)", "CN")
+const DLC = airport("DLC", "Dalian (Ganjingzi)", "CN")
 
 function flight(overrides: Partial<Flight> = {}): Flight {
   return {
@@ -128,15 +131,57 @@ describe("remarkOf", () => {
   })
 })
 
+describe("destinationText", () => {
+  it("is the city alone where it has one airport", () => {
+    expect(destinationText(HKG)).toBe("HONG KONG")
+    expect(destinationText(airport("HND", "Tokyo", "JP"))).toBe("TOKYO")
+    expect(destinationText(airport("ZRH", "Zürich", "CH"))).toBe("ZURICH")
+  })
+
+  it("leaves out the district the airport data adds in brackets", () => {
+    expect(destinationText(DLC)).toBe("DALIAN")
+    expect(destinationText(airport("CAN", "Guangzhou (Huadu)", "CN"))).toBe("GUANGZHOU")
+    expect(destinationText(airport("TSA", "Taipei（Songshan）", "TW"))).toBe("TAIPEI")
+  })
+
+  it("adds the airport's code for a city with several airports", () => {
+    expect(destinationText(PVG)).toBe("SHANGHAI-PVG")
+    expect(destinationText(airport("SHA", "Shanghai (Minhang)", "CN"))).toBe("SHANGHAI-SHA")
+    expect(destinationText(airport("WUH", "Wuhan (Huangpi)", "CN"))).toBe("WUHAN-WUH")
+    expect(destinationText(airport("PKX", "Beijing", "CN"))).toBe("BEIJING-PKX")
+    expect(destinationText(JFK)).toBe("NEW YORK-JFK")
+    expect(destinationText(airport("CDG", "Paris (Roissy-en-France, Val-d'Oise)", "FR"))).toBe("PARIS-CDG")
+  })
+
+  it("does not take a city of the same name in another country for the same city", () => {
+    // London in Ontario has one airport; London in the United Kingdom has several.
+    expect(destinationText(airport("LHR", "London", "GB"))).toBe("LONDON-LHR")
+    expect(destinationText(airport("YXU", "London", "CA"))).toBe("LONDON")
+  })
+
+  it("is the airport's code where there is no city the board can write", () => {
+    expect(destinationText(airport("AAA", null))).toBe("AAA")
+    expect(destinationText(airport("AAA", ""))).toBe("AAA")
+    expect(destinationText(airport("PVG", "上海", "CN"))).toBe("PVG")
+    expect(destinationText(airport("PVG", "(Pudong)", "CN"))).toBe("PVG")
+  })
+
+  it("never needs more than the twelve flaps of a phone for the cities with several airports of the log", () => {
+    for (const each of [PVG, JFK, airport("SHA", "Shanghai (Minhang)", "CN"), airport("WUH", "Wuhan (Huangpi)", "CN")]) {
+      expect(destinationText(each).length).toBeLessThanOrEqual(12)
+    }
+  })
+})
+
 describe("boardRow", () => {
   it("writes a flight across the columns of the wide board", () => {
-    const row = boardRow(flight(), DESKTOP_BOARD, REMARK.arrived)
+    const row = boardRow(flight({ to: HKG }), DESKTOP_BOARD, REMARK.arrived)
 
-    expect(row).toBe("CX" + "844 " + "HKG-JFK" + "NEW YORK        " + "2026-09-19" + "A359" + "62A " + "ARRIVED")
+    expect(row).toBe("CX" + "844 " + "HKG-HKG" + "HONG KONG       " + "2026-09-19" + "A359" + "62A " + "ARRIVED")
     expect(columns(row)).toEqual({
       flight: "CX844 ",
-      route: "HKG-JFK",
-      destination: "NEW YORK        ",
+      route: "HKG-HKG",
+      destination: "HONG KONG       ",
       date: "2026-09-19",
       type: "A359",
       seat: "62A ",
@@ -145,7 +190,7 @@ describe("boardRow", () => {
   })
 
   it("writes flight, destination and date on the phone board", () => {
-    expect(boardRow(flight(), MOBILE_BOARD, REMARK.arrived)).toBe("CX" + "844 " + "NEW YORK    " + "2026-09-19")
+    expect(boardRow(flight(), MOBILE_BOARD, REMARK.arrived)).toBe("CX" + "844 " + "NEW YORK-JFK" + "2026-09-19")
   })
 
   it("always has exactly one character for every flap", () => {
@@ -166,12 +211,19 @@ describe("boardRow", () => {
 
   it("is in English whatever names the airport has in Chinese", () => {
     const toShanghai = flight({ to: { ...PVG, cityZh: "上海" } })
-    expect(columns(boardRow(toShanghai, DESKTOP_BOARD, REMARK.arrived)).destination).toBe("SHANGHAI-PUDONG ")
+    expect(columns(boardRow(toShanghai, DESKTOP_BOARD, REMARK.arrived)).destination).toBe("SHANGHAI-PVG    ")
+  })
+
+  it("has room for city and code on the phone board as well", () => {
+    const toShanghai = flight({ to: PVG })
+    expect(columns(boardRow(toShanghai, MOBILE_BOARD, REMARK.arrived), MOBILE_BOARD).destination).toBe("SHANGHAI-PVG")
   })
 
   it("cuts a destination that is too long at the end of a word", () => {
-    const toShanghai = flight({ to: PVG })
-    expect(columns(boardRow(toShanghai, MOBILE_BOARD, REMARK.arrived), MOBILE_BOARD).destination).toBe("SHANGHAI    ")
+    // Thirteen characters with the code: on a phone the code is what goes.
+    const toRio = flight({ to: airport("GIG", "Rio De Janeiro", "BR") })
+    expect(columns(boardRow(toRio, MOBILE_BOARD, REMARK.arrived), MOBILE_BOARD).destination).toBe("RIO DE      ")
+    expect(columns(boardRow(toRio, DESKTOP_BOARD, REMARK.arrived)).destination).toBe("RIO DE JANEIRO  ")
 
     const toRennes = flight({ to: airport("RNS", "Saint-Jacques-de-la-Lande, Ille-et-Vilaine") })
     expect(columns(boardRow(toRennes, DESKTOP_BOARD, REMARK.arrived)).destination).toBe("SAINT-JACQUES-DE")
@@ -180,9 +232,6 @@ describe("boardRow", () => {
   it("shows the airport's code where it has no city the board can write", () => {
     expect(columns(boardRow(flight({ to: airport("AAA", null) }), DESKTOP_BOARD, REMARK.arrived)).destination).toBe(
       "AAA             ",
-    )
-    expect(columns(boardRow(flight({ to: airport("PVG", "上海") }), DESKTOP_BOARD, REMARK.arrived)).destination).toBe(
-      "PVG             ",
     )
   })
 

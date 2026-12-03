@@ -131,12 +131,14 @@
         { id: "destination", heading: "目的地 DESTINATION", groups: [16] },
         { id: "remark", heading: "备注 REMARK", groups: [7] },
       ]
-      // Routes from the log. The first row is as a flight looks just after it was entered.
+      // Routes from the log, written as the board writes them: a city with several
+      // airports has the airport's code after it. The first row is as a flight looks just
+      // after it was entered.
       const FLIGHTS = [
-        { flight: ["CX", "844"], route: ["HKG-JFK"], destination: ["NEW YORK"], remark: ["NEW"], fresh: true },
+        { flight: ["CX", "844"], route: ["HKG-JFK"], destination: ["NEW YORK-JFK"], remark: ["NEW"], fresh: true },
         { flight: ["CX", "381"], route: ["PVG-HKG"], destination: ["HONG KONG"], remark: ["ARRIVED"] },
-        { flight: ["MU", "2533"], route: ["PVG-WUH"], destination: ["WUHAN-HUANGPI"], remark: ["ARRIVED"] },
-        { flight: ["HO", "1852"], route: ["CAN-PVG"], destination: ["SHANGHAI-PUDONG"], remark: ["ARRIVED"] },
+        { flight: ["MU", "2533"], route: ["PVG-WUH"], destination: ["WUHAN-WUH"], remark: ["ARRIVED"] },
+        { flight: ["HO", "1852"], route: ["CAN-PVG"], destination: ["SHANGHAI-PVG"], remark: ["ARRIVED"] },
       ]
       const GROUP_GAP = 6
 

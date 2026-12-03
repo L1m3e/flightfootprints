@@ -1,6 +1,7 @@
 import { aircraftTypeOf } from "@/features/aircraft/aircraftTypes"
 import { fitToWidth, toBoardText } from "@/features/board/boardText"
-import type { Flight } from "@/features/flights/api"
+import { CITIES_WITH_SEVERAL_AIRPORTS } from "@/features/board/citiesWithSeveralAirports"
+import type { Airport, Flight } from "@/features/flights/api"
 
 export type BoardColumnId = "flight" | "route" | "destination" | "date" | "type" | "seat" | "remark"
 
@@ -104,6 +105,36 @@ export function remarkOf(flight: Pick<Flight, "flightDate">, today: string): Rem
   return flight.flightDate > today ? REMARK.planned : REMARK.arrived
 }
 
+/**
+ * The city of an airport as the list of cities with several airports names it: country
+ * and city in capitals, without what the airport data adds in brackets. "Shanghai
+ * (Pudong)" in CN is "CN:SHANGHAI". scripts/update-airports.mjs builds the same key.
+ */
+function cityKey(airport: Pick<Airport, "city" | "country">, city: string): string {
+  return `${airport.country}:${city.toUpperCase()}`
+}
+
+/**
+ * Where a flight goes, as a board says it: the city, and for a city with several
+ * airports the code of the one it is, joined with a hyphen.
+ *
+ *   Hong Kong            HONG KONG
+ *   Dalian (Ganjingzi)   DALIAN          the only airport of the city: the district says nothing
+ *   Shanghai (Pudong)    SHANGHAI-PVG    Shanghai also has SHA
+ *   New York (JFK)       NEW YORK-JFK
+ *
+ * What the airport data puts in brackets after a city (a district, mostly) is left out:
+ * the code says which airport it is in three letters, the district needs ten. An airport
+ * without a city, or with one the board cannot write, shows its code alone.
+ */
+export function destinationText(airport: Pick<Airport, "iata" | "city" | "country">): string {
+  const city = (airport.city ?? "").split(/[(（]/)[0].trim()
+  const text = toBoardText(city)
+  if (!text) return airport.iata
+
+  return CITIES_WITH_SEVERAL_AIRPORTS.has(cityKey(airport, city)) ? `${text}-${airport.iata}` : text
+}
+
 /** The ICAO type code where the aircraft is a known one, and otherwise what was typed, cut to fit. */
 function aircraftText(aircraft: string | null): string {
   return aircraftTypeOf(aircraft) ?? toBoardText(aircraft)
@@ -117,8 +148,7 @@ function columnTexts(column: BoardColumnId, flight: Flight, remark: string): str
     case "route":
       return [`${flight.from.iata}-${flight.to.iata}`]
     case "destination":
-      // An airport without a city, or with one the board cannot write, shows its code.
-      return [toBoardText(flight.to.city) || flight.to.iata]
+      return [destinationText(flight.to)]
     case "date":
       return [flight.flightDate]
     case "type":
