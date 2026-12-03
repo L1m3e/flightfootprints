@@ -55,8 +55,8 @@ function columns(row: string, layout = DESKTOP_BOARD): Record<string, string> {
 }
 
 describe("the layouts", () => {
-  it("have 54 flaps to a row on a wide screen and 28 on a phone", () => {
-    expect(flapCount(DESKTOP_BOARD)).toBe(54)
+  it("have 50 flaps to a row on a wide screen and 28 on a phone", () => {
+    expect(flapCount(DESKTOP_BOARD)).toBe(50)
     expect(flapCount(MOBILE_BOARD)).toBe(28)
   })
 
@@ -102,7 +102,9 @@ describe("columnRange", () => {
   it("says where a column's flaps are in the row", () => {
     expect(columnRange(DESKTOP_BOARD, "flight")).toEqual([0, 6])
     expect(columnRange(DESKTOP_BOARD, "route")).toEqual([6, 13])
-    expect(columnRange(DESKTOP_BOARD, "remark")).toEqual([47, 54])
+    expect(columnRange(DESKTOP_BOARD, "destination")).toEqual([13, 25])
+    expect(columnRange(DESKTOP_BOARD, "date")).toEqual([25, 35])
+    expect(columnRange(DESKTOP_BOARD, "remark")).toEqual([43, 50])
     expect(columnRange(MOBILE_BOARD, "date")).toEqual([18, 28])
   })
 
@@ -199,11 +201,11 @@ describe("boardRow", () => {
   it("writes a flight across the columns of the wide board", () => {
     const row = boardRow(flight({ to: HKG }), DESKTOP_BOARD, REMARK.arrived)
 
-    expect(row).toBe("CX" + "844 " + "HKG-HKG" + "HONG KONG       " + "2026-09-19" + "A359" + "62A " + "ARRIVED")
+    expect(row).toBe("CX" + "844 " + "HKG-HKG" + "HONG KONG   " + "2026-09-19" + "A359" + "62A " + "ARRIVED")
     expect(columns(row)).toEqual({
       flight: "CX844 ",
       route: "HKG-HKG",
-      destination: "HONG KONG       ",
+      destination: "HONG KONG   ",
       date: "2026-09-19",
       type: "A359",
       seat: "62A ",
@@ -233,27 +235,33 @@ describe("boardRow", () => {
 
   it("is in English whatever names the airport has in Chinese", () => {
     const toShanghai = flight({ to: { ...PVG, cityZh: "上海" } })
-    expect(columns(boardRow(toShanghai, DESKTOP_BOARD, REMARK.arrived)).destination).toBe("SHANGHAI-PVG    ")
+    expect(columns(boardRow(toShanghai, DESKTOP_BOARD, REMARK.arrived)).destination).toBe("SHANGHAI-PVG")
   })
 
-  it("has room for city and code on the phone board as well", () => {
+  it("has the same room for the destination on both boards: a city and the code of its airport", () => {
     const toShanghai = flight({ to: PVG })
-    expect(columns(boardRow(toShanghai, MOBILE_BOARD, REMARK.arrived), MOBILE_BOARD).destination).toBe("SHANGHAI-PVG")
+    for (const layout of [DESKTOP_BOARD, MOBILE_BOARD]) {
+      expect(columns(boardRow(toShanghai, layout, REMARK.arrived), layout).destination).toBe("SHANGHAI-PVG")
+      expect(columns(boardRow(flight(), layout, REMARK.arrived), layout).destination).toBe("NEW YORK-JFK")
+    }
   })
 
   it("cuts a destination that is too long at the end of a word", () => {
-    // Thirteen characters with the code: on a phone the code is what goes.
-    const toRio = flight({ to: airport("GIG", "Rio De Janeiro", "BR") })
-    expect(columns(boardRow(toRio, MOBILE_BOARD, REMARK.arrived), MOBILE_BOARD).destination).toBe("RIO DE      ")
-    expect(columns(boardRow(toRio, DESKTOP_BOARD, REMARK.arrived)).destination).toBe("RIO DE JANEIRO  ")
+    const destination = (to: Airport) => columns(boardRow(flight({ to }), DESKTOP_BOARD, REMARK.arrived)).destination
 
-    const toRennes = flight({ to: airport("RNS", "Saint-Jacques-de-la-Lande, Ille-et-Vilaine") })
-    expect(columns(boardRow(toRennes, DESKTOP_BOARD, REMARK.arrived)).destination).toBe("SAINT-JACQUES-DE")
+    // With its code the city needs 14 flaps: the code is what goes.
+    expect(destination(airport("IAD", "Washington", "US"))).toBe("WASHINGTON  ")
+    // A name that is too long on its own loses its last words.
+    expect(destination(airport("SGN", "Ho Chi Minh City", "VN"))).toBe("HO CHI MINH ")
+    expect(destination(airport("GIG", "Rio De Janeiro", "BR"))).toBe("RIO DE      ")
+    expect(destination(airport("SFO", "San Francisco", "US"))).toBe("SAN         ")
+    // And one word that is too long is cut where the flaps end.
+    expect(destination(airport("TRV", "Thiruvananthapuram", "IN"))).toBe("THIRUVANANTH")
   })
 
   it("shows the airport's code where it has no city the board can write", () => {
     expect(columns(boardRow(flight({ to: airport("AAA", null) }), DESKTOP_BOARD, REMARK.arrived)).destination).toBe(
-      "AAA             ",
+      "AAA         ",
     )
   })
 

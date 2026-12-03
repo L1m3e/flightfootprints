@@ -97,11 +97,12 @@
         gap: 4px;
       }
 
+      /* 32 flaps of 22 pixels and their gaps come to the width of the name above them. */
       .flights {
-        --flap-w: 20px;
-        --flap-h: 32px;
+        --flap-w: 22px;
+        --flap-h: 36px;
         --flap-radius: 3px;
-        --board-column-gap: 20px;
+        --board-column-gap: 25px;
         --board-group-gap: 6px;
         --board-row-gap: 6px;
         --board-lamp: 10px;
@@ -128,7 +129,7 @@
       const COLUMNS = [
         { id: "flight", heading: "航班 FLIGHT", groups: [2, 4] },
         { id: "route", heading: "航线 ROUTE", groups: [7] },
-        { id: "destination", heading: "目的地 DESTINATION", groups: [16] },
+        { id: "destination", heading: "目的地 DESTINATION", groups: [12] },
         { id: "remark", heading: "备注 REMARK", groups: [7] },
       ]
       // Routes from the log, written as the board writes them: a city with several

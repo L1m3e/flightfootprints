@@ -35,15 +35,20 @@ export interface BoardLayout {
 }
 
 const FLIGHT: BoardColumn = { id: "flight", zh: "航班", en: "FLIGHT", groups: [2, 4] }
+/**
+ * Twelve flaps: room for a city and the code of its airport (SHANGHAI-PVG, NEW YORK-JFK).
+ * A longer name is cut at the end of a word.
+ */
+const DESTINATION: BoardColumn = { id: "destination", zh: "目的地", en: "DESTINATION", groups: [12] }
 const DATE: BoardColumn = { id: "date", zh: "日期", en: "DATE", groups: [10], drum: DIGIT_FLAPS }
 
-/** The board on a screen with room for it: 54 flaps to a row. */
+/** The board on a screen with room for it: 50 flaps to a row. */
 export const DESKTOP_BOARD: BoardLayout = {
   rows: 8,
   columns: [
     FLIGHT,
     { id: "route", zh: "航线", en: "ROUTE", groups: [7] },
-    { id: "destination", zh: "目的地", en: "DESTINATION", groups: [16] },
+    DESTINATION,
     DATE,
     { id: "type", zh: "机型", en: "TYPE", groups: [4] },
     { id: "seat", zh: "座位", en: "SEAT", groups: [4] },
@@ -54,7 +59,7 @@ export const DESKTOP_BOARD: BoardLayout = {
 /** The board on a phone: 28 flaps to a row. */
 export const MOBILE_BOARD: BoardLayout = {
   rows: 5,
-  columns: [FLIGHT, { id: "destination", zh: "目的地", en: "DESTINATION", groups: [12] }, DATE],
+  columns: [FLIGHT, DESTINATION, DATE],
 }
 
 /** What the remark column can say. Each fits its seven flaps. */

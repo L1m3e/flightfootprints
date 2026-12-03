@@ -172,7 +172,8 @@ whatever language the site is in.
 
 A city that several airports serve is written with the code of the airport, as in
 `SHANGHAI-PVG` and `NEW YORK-JFK`; which cities those are is worked out from the airport
-list (see [Airport data](#airport-data)).
+list (see [Airport data](#airport-data)). The destination has twelve flaps on both
+boards, which is room for exactly that; a longer name is cut at the end of a word.
 
 Every character sits on its own unit, and a unit can only turn one way through its drum
 (blank, A to Z, 0 to 9, `-` `.` `/` `:`), so changing a character flips through all the

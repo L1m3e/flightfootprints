@@ -25,6 +25,9 @@ Two changes to the split-flap board, after the first days of using it.
   with the digits and the hyphen, like the number modules of a real board. They used to
   share the full drum, on which every digit sits behind the whole alphabet: a date ran
   through 26 letters before its first digit showed.
+- **The destination has twelve flaps on the wide board as well**, down from sixteen, now
+  that no destination of the log needs more. The flaps saved make all the others a little
+  larger. A city name longer than twelve characters is cut at the end of a word.
 - **The board takes the time its flaps need.** A full board used to be forced to finish in
   three seconds; it now takes about three and a half, and a new flight about four. No unit
   is sped up any more: each one stops when its own flaps are through.
