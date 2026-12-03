@@ -2,7 +2,11 @@ import { flapChar, flapSequence } from "@/features/board/flapSequence"
 
 /** The rhythm of a flip. Times are in milliseconds. */
 export interface FlipTiming {
-  /** Counted from the start of the flip, every flap has come to rest by then. */
+  /**
+   * Counted from the start of the flip, every flap has come to rest by then. A limit for
+   * the worst case, not the usual length: it is set so that with the numbers below no
+   * unit ever has to hurry to keep it (see FLIP_TIMING).
+   */
   budgetMs: number
   /** How long one flap takes to fall. */
   flapMs: number
@@ -23,8 +27,18 @@ export interface FlipTiming {
   jitterMs: number
 }
 
+/**
+ * The rhythm of the board. The budget follows from the other numbers: the unit that takes
+ * longest starts about 1.3 seconds in (the last unit of a new row) and has 40 flaps of at
+ * most 78 ms to go through, which is 4.4 seconds. So nothing is ever sped up, and each
+ * unit stops when its own flaps are through: the letters after a second or two, the
+ * digits (which sit behind the whole alphabet on the drum) last.
+ *
+ * The budget used to be three seconds. That made every unit with digits run fast and
+ * come to rest in the same instant, which looked as if the flip had been cut off.
+ */
 export const FLIP_TIMING: FlipTiming = {
-  budgetMs: 3000,
+  budgetMs: 4500,
   flapMs: 70,
   flapVariation: 0.12,
   rowStaggerMs: 50,
@@ -59,9 +73,9 @@ export interface FlipPlanOptions {
  * Plans the flip from what the board shows to what it should show: for every unit whose
  * character changes, which flaps it passes through, when it starts and how fast it runs.
  *
- * A unit runs at about the usual speed. One that would not be done within the budget,
- * because it starts late or has most of the drum to go through, runs as much faster as
- * it takes to finish on time.
+ * A unit runs at about the usual speed. Should one not be done within the budget at that
+ * speed, it runs as much faster as it takes to finish on time; with the usual timing that
+ * does not happen.
  *
  * @param from the rows as they are, one character for every unit
  * @param to the rows as they should be

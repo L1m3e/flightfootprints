@@ -145,7 +145,7 @@ describe("a new flight", () => {
     expect(firstStart(row)).toBeGreaterThanOrEqual(NEW_ROW_DELAY_MS)
   })
 
-  it("is on the board within three seconds all the same", () => {
+  it("is on the board in time all the same, without any unit having to hurry", () => {
     for (const layout of [DESKTOP_BOARD, MOBILE_BOARD]) {
       for (const id of [1, 3, 5]) {
         const announcement: Announcement = { kind: "new", id }
@@ -157,6 +157,7 @@ describe("a new flight", () => {
         expect(flips.length).toBeGreaterThan(0)
         for (const flip of flips) {
           expect(flip.startMs + flip.chars.length * flip.flapMs).toBeLessThanOrEqual(FLIP_TIMING.budgetMs + 1e-6)
+          expect(flip.flapMs).toBeGreaterThanOrEqual(FLIP_TIMING.flapMs * (1 - FLIP_TIMING.flapVariation) - 1e-9)
         }
       }
     }

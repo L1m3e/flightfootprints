@@ -126,12 +126,12 @@ describe("planFlips", () => {
     // From A all the way round to the blank is 40 flaps: 2.8 seconds at the usual speed.
     const [early, late] = planFlips(["A", "A"], [" ", " "], {
       timing: NO_CHANCE,
-      rowStartMs: (row) => row * 1000,
+      rowStartMs: (row) => row * 2000,
     })
 
     expect(early.chars).toHaveLength(40)
     expect(early.flapMs).toBe(NO_CHANCE.flapMs)
-    expect(late.flapMs).toBe((NO_CHANCE.budgetMs - 1000) / 40)
+    expect(late.flapMs).toBe((NO_CHANCE.budgetMs - 2000) / 40)
     expect(late.flapMs).toBeLessThan(NO_CHANCE.flapMs)
   })
 
@@ -142,46 +142,76 @@ describe("planFlips", () => {
     expect(flip.startMs + flip.flapMs).toBeLessThanOrEqual(NO_CHANCE.budgetMs)
   })
 
-  it("has the whole board at rest within three seconds, whatever it shows", () => {
-    expect(FLIP_TIMING.budgetMs).toBe(3000)
+  describe("with the usual timing", () => {
+    /** The slowest a unit's flaps are allowed to be picked: the usual speed less its variation. */
+    const fastestUsual = FLIP_TIMING.flapMs * (1 - FLIP_TIMING.flapVariation)
 
-    for (const layout of [DESKTOP_BOARD, MOBILE_BOARD]) {
+    /** Boards that keep every unit busy: each character of the drum as a start and as a target. */
+    function busyBoards(layout: typeof DESKTOP_BOARD): Array<[from: string[], to: string[]]> {
       const blank = Array.from({ length: layout.rows }, () => blankRow(layout))
-      // Every character of the drum as a target, and as a starting point.
       const all = (shift: number) =>
         blank.map((row, index) =>
           Array.from(row, (_, unit) => FLAP_CHARS[(unit * 7 + index * 3 + shift) % FLAP_CHARS.length]).join(""),
         )
-
-      for (const [from, to] of [
+      return [
         [blank, all(0)],
         [all(0), blank],
         [all(0), all(40)],
+        // Every unit one character back: 40 flaps each, the longest there is.
         [all(5), all(4)],
-      ]) {
-        for (const seed of [1, 2, 3, 4, 5]) {
-          const flips = planFlips(from, to, { random: seeded(seed) })
-          expect(flips.length).toBeGreaterThan(0)
-          expect(planDuration(flips)).toBeLessThanOrEqual(FLIP_TIMING.budgetMs + 1e-6)
-          for (const flip of flips) {
-            expect(flip.startMs).toBeGreaterThanOrEqual(0)
-            // Even the busiest unit keeps to a speed the eye can follow.
-            expect(flip.flapMs).toBeGreaterThan(30)
+      ]
+    }
+
+    it("has the whole board at rest within four and a half seconds, whatever it shows", () => {
+      expect(FLIP_TIMING.budgetMs).toBe(4500)
+
+      for (const layout of [DESKTOP_BOARD, MOBILE_BOARD]) {
+        for (const [from, to] of busyBoards(layout)) {
+          for (const seed of [1, 2, 3, 4, 5]) {
+            const flips = planFlips(from, to, { random: seeded(seed) })
+            expect(flips.length).toBeGreaterThan(0)
+            expect(planDuration(flips)).toBeLessThanOrEqual(FLIP_TIMING.budgetMs + 1e-6)
+            for (const flip of flips) expect(flip.startMs).toBeGreaterThanOrEqual(0)
           }
         }
       }
-    }
-  })
-
-  it("still finishes in time when a new row starts late", () => {
-    const blank = Array.from({ length: 8 }, () => blankRow(DESKTOP_BOARD))
-    const nines = blank.map((row) => "9".repeat(row.length))
-    const flips = planFlips(nines, blank.map((row) => "8".repeat(row.length)), {
-      random: seeded(6),
-      rowStartMs: (row, order) => (row === 0 ? 600 : (order - 1) * 50),
     })
 
-    expect(planDuration(flips)).toBeLessThanOrEqual(FLIP_TIMING.budgetMs + 1e-6)
+    it("never makes a unit hurry: each one runs at its usual speed to the end", () => {
+      // What made the board look cut off: units sped up to meet the limit all landed in
+      // the same instant. With room to spare, each stops when its own flaps are through.
+      for (const layout of [DESKTOP_BOARD, MOBILE_BOARD]) {
+        for (const [from, to] of busyBoards(layout)) {
+          for (const seed of [1, 2, 3, 4, 5]) {
+            for (const flip of planFlips(from, to, { random: seeded(seed) })) {
+              expect(flip.flapMs).toBeGreaterThanOrEqual(fastestUsual - 1e-9)
+              expect(flip.flapMs).toBeLessThanOrEqual(80)
+            }
+          }
+        }
+      }
+    })
+
+    it("still does not when a new row starts late", () => {
+      const [from, to] = busyBoards(DESKTOP_BOARD)[3]
+      const flips = planFlips(from, to, {
+        random: seeded(6),
+        rowStartMs: (row, order) => (row === 0 ? 600 : (order - 1) * 50),
+      })
+
+      expect(planDuration(flips)).toBeLessThanOrEqual(FLIP_TIMING.budgetMs + 1e-6)
+      for (const flip of flips) expect(flip.flapMs).toBeGreaterThanOrEqual(fastestUsual - 1e-9)
+    })
+
+    it("lets the units of a date stop one after the other, not all at once", () => {
+      // A date from blank: each unit goes through the alphabet first and then as far into
+      // the digits as its own digit is, so 0 is there before 9 and the hyphens come last.
+      const flips = planFlips(["          "], ["2026-09-19"], { timing: NO_CHANCE })
+      const landing = flips.map((flip) => Math.round(flip.startMs + flip.chars.length * flip.flapMs))
+
+      expect(new Set(landing).size).toBeGreaterThanOrEqual(8)
+      expect(Math.max(...landing) - Math.min(...landing)).toBeGreaterThan(500)
+    })
   })
 })
 

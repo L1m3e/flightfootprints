@@ -4,7 +4,7 @@ const FLIPPED_KEY = "flightfootprints.board.flipped"
 
 /**
  * Whether the board has already flipped its rows in during this browser session. It does
- * that once: watching it on every visit to the home page would soon be three seconds of
+ * that once: watching it on every visit to the home page would soon be four seconds of
  * waiting.
  *
  * Where the browser keeps nothing, the answer is no and the board flips again.

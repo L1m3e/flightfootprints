@@ -9,12 +9,19 @@ import { planFlips, type FlipPlanOptions, type UnitFlip } from "@/features/board
 const LEAF_FALL: Keyframe[] = [{ transform: "rotateX(0deg)" }, { transform: "rotateX(-180deg)" }]
 
 /**
- * The longest step the engine's clock takes from one frame to the next. Frames that are
- * merely late count in full, and the units skip flaps to make up for them. Only a gap far
- * beyond that (the laptop was asleep, a debugger held the page) is counted as this much,
+ * The longest step the engine's clock takes from one frame to the next. A gap far beyond
+ * a late frame (the laptop was asleep, a debugger held the page) is counted as this much,
  * so the board picks up where it was instead of jumping to the end.
  */
 const LONGEST_FRAME_MS = 250
+
+/**
+ * How far a unit may fall behind its plan before it starts to skip flaps. On a page that
+ * cannot keep up, a unit first simply takes longer: every flap is still shown, the unit
+ * just lands later. Only when it is this far behind does it leave flaps out, so that a
+ * very slow device does not flip for half a minute.
+ */
+const LONGEST_DELAY_MS = 1500
 
 /** One character of the board: the two halves that stand still and the leaf that falls. */
 interface Unit {
@@ -31,6 +38,8 @@ interface Unit {
   flip: UnitFlip | null
   /** The index of the last flap that started to fall; -1 before the first. */
   falling: number
+  /** By how much the unit's plan has been pushed back because frames came late. */
+  late: number
 }
 
 /** The text node of an element. React leaves these elements empty, so the engine owns their content. */
@@ -83,6 +92,7 @@ export class FlapEngine {
           char: " ",
           flip: null,
           falling: -1,
+          late: 0,
         }
       }),
     )
@@ -125,6 +135,7 @@ export class FlapEngine {
       const unit = this.units[flip.row][flip.unit]
       unit.flip = flip
       unit.falling = -1
+      unit.late = 0
       return unit
     })
     this.clock = 0
@@ -211,20 +222,34 @@ export class FlapEngine {
       const flip = unit.flip
       if (flip === null) continue
 
-      const running = this.clock - flip.startMs
-      if (running >= flip.chars.length * flip.flapMs) {
-        // The last flap has landed. A unit that fell behind by so much that it never
-        // showed its last flaps simply ends up on the right character.
+      const running = this.clock - flip.startMs - unit.late
+      if (running < 0) {
+        unfinished.push(unit)
+        continue
+      }
+
+      // The flap that should be falling by now, according to the plan.
+      let due = Math.floor(running / flip.flapMs)
+      const next = unit.falling + 1
+      if (due > next) {
+        // The frame came late and the unit is more than one flap behind. It does not
+        // jump ahead: its plan is pushed back by the flaps it missed, so the next one
+        // falls now and the rest follow at the usual pace. Once the unit has been pushed
+        // back as far as it may be, it leaves flaps out instead.
+        const pushedBack = Math.min(due - next, Math.floor((LONGEST_DELAY_MS - unit.late) / flip.flapMs))
+        if (pushedBack > 0) {
+          unit.late += pushedBack * flip.flapMs
+          due -= pushedBack
+        }
+      }
+
+      if (due >= flip.chars.length) {
+        // The last flap has had its time to land.
         unit.char = flip.chars[flip.chars.length - 1]
         this.rest(unit)
         continue
       }
       unfinished.push(unit)
-      if (running < 0) continue
-
-      // The flap that should be falling by now. A unit that is behind skips the flaps it
-      // missed instead of running late: the board is done on time even on a slow device.
-      const due = Math.floor(running / flip.flapMs)
       if (due > unit.falling) {
         this.drop(unit, flip, due)
         started++

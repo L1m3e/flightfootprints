@@ -219,7 +219,7 @@ function BoardFlaps({
   // The engine together with how far this mount has got. Kept in one object, so that when
   // React mounts the component a second time (as it does in development) the new engine
   // starts with a clean slate instead of inheriting "already opened" from the first.
-  const board = useRef<{ engine: FlapEngine; primed: boolean; opened: boolean } | null>(null)
+  const board = useRef<{ engine: FlapEngine; primed: boolean; opened: boolean; text: string | null } | null>(null)
 
   // What the opening needs, as it is at the moment the board opens.
   const opening = useRef({ openFrom, openOptions, onOpened })
@@ -232,7 +232,7 @@ function BoardFlaps({
     const engine = new FlapEngine(element.current)
     // Silent unless the visitor has turned the sound on.
     engine.onFlaps = flapSound.flaps
-    board.current = { engine, primed: false, opened: false }
+    board.current = { engine, primed: false, opened: false, text: null }
     return () => {
       engine.destroy()
       board.current = null
@@ -255,8 +255,16 @@ function BoardFlaps({
     const wanted = text.split("\n")
 
     if (state.opened) {
+      if (text === state.text) {
+        // Nothing new to show. In particular, a board that scrolls out of view and back
+        // while it flips is left alone: the flip it started runs to its end. Only a
+        // visitor who has just asked for less motion stops one that is under way.
+        if (!animate && engine.busy) engine.show(wanted)
+        return
+      }
       // The flights changed while the board was up: flip the units that differ. Nobody
       // watches a board that is scrolled away, so there the text is simply replaced.
+      state.text = text
       if (animate && inView) void engine.flipTo(wanted)
       else engine.show(wanted)
       return
@@ -266,6 +274,7 @@ function BoardFlaps({
     if (!animate || openFrom === null) {
       engine.show(wanted)
       state.opened = true
+      state.text = text
       opening.current.onOpened()
       return
     }
@@ -276,6 +285,7 @@ function BoardFlaps({
     // The opening flip is worth seeing, so it waits until the board is on screen.
     if (!inView) return
     state.opened = true
+    state.text = text
     void engine.flipTo(wanted, openOptions).then(() => {
       // Whether it ran to its end or was overtaken by a change of the flights: the board
       // is open now. Unless this engine is gone, and with it the board it belonged to.
