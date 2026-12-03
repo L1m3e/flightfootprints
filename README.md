@@ -323,7 +323,7 @@ arrived. [CHANGELOG.md](CHANGELOG.md) lists what each version changed and explai
 which part of the number goes up.
 
 To release a version: change the number in `VERSION`, describe the changes at the top of
-`CHANGELOG.md`, commit both, and tag the commit (`git tag v0.4.0`).
+`CHANGELOG.md`, commit both, and tag the commit (`git tag v0.5.0`).
 
 ## Roadmap
 

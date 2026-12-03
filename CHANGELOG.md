@@ -9,6 +9,34 @@ Version numbers have three parts, `MAJOR.MINOR.PATCH`:
 - **MINOR** (0.2.1 to 0.3.0): something new, or a change to the database or the API.
 - **MAJOR** (1.0.0): reserved for the day the site is considered complete.
 
+## 0.5.0 (2026-12-03)
+
+Two changes to the split-flap board, after the first days of using it.
+
+### Changed
+
+- **Destinations are written as city and airport code.** The board used to copy the
+  district that the airport data puts in brackets: `SHANGHAI-PUDONG`, `DALIAN-GANJINGZI`.
+  Now a city with one airport is the city alone (`DALIAN`, `HONG KONG`), and a city that
+  several airports serve has the code of the airport after it (`SHANGHAI-PVG`,
+  `NEW YORK-JFK`). That is shorter, and it fits the phone board, which could only show
+  `SHANGHAI` before. The link preview image shows the new texts.
+- **The board takes the time its flaps need.** A full board used to be forced to finish in
+  three seconds; it now takes about three and a half, and a new flight about four. No unit
+  is sped up any more: each one stops when its own flaps are through, the letters first and
+  the digits last.
+
+### Fixed
+
+- **The dates jumping to their digits.** Scrolling the page while the board was flipping
+  cut the flip off: every unit still moving, which mostly means the dates, jumped from a
+  letter straight to its final digit. The board now flips to its end wherever it is on the
+  page.
+- Under the old limit of three seconds, most digits of the board landed in the same
+  instant, which looked like a cut as well.
+- On a device that cannot keep up, a unit that falls behind takes a little longer and
+  still shows every flap, instead of leaving flaps out at once.
+
 ## 0.4.0 (2026-11-29)
 
 ### Added
