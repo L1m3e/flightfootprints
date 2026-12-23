@@ -20,8 +20,16 @@ services:
       - "${HTTPS_PORT:-443}:443/udp" # HTTP/3
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
+      # The static site next to this one. The default is a name that only works on the
+      # server itself, so without a real address no certificate is asked for.
+      TYPING_ADDRESS: ${TYPING_ADDRESS:-http://typing.localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The files of the static site, in the folder "typing" in here. The folder above it is
+      # mounted on purpose: a container keeps hold of the very folder it was given, so if
+      # "typing" itself were mounted, swapping it for a new one would go unnoticed until
+      # the next restart. Read-only: Caddy can never change the files.
+      - ${SITES_DIR:-/srv/sites}:/srv/sites:ro
       # Certificates live here. Losing this volume means asking for new ones, and the
       # certificate authority only hands out a few per week.
       - caddy-data:/data

@@ -1,4 +1,10 @@
-# Caddy answers visitors and passes every request on to the application.
+# Caddy answers visitors of two sites: Flight Footprints, which it passes on to the
+# application, and a static site, whose files it returns itself.
+#
+# After changing this file, check it before restarting Caddy: a mistake here takes both
+# sites down. docs/deployment.md has the command.
+
+# --- Flight Footprints ---
 #
 # SITE_ADDRESS comes from .env:
 #   flights.example.com   HTTPS, with a certificate that Caddy gets and renews by itself
@@ -8,4 +14,36 @@
 	encode zstd gzip
 
 	reverse_proxy app:8080
+}
+
+# --- The typing site ---
+#
+# Plain files in /srv/sites/typing on the server. Caddy looks them up on every request,
+# so replacing the files is all it takes to update the site; nothing is restarted.
+#
+# TYPING_ADDRESS comes from .env as well, for example typing.example.com. Caddy gets a
+# certificate of its own for it. When it is not set, compose.yaml fills in an address that
+# only exists on the machine itself.
+{$TYPING_ADDRESS} {
+	encode zstd gzip
+	root * /srv/sites/typing
+
+	# `route` keeps the two rules in this order; the second one overrides the first.
+	route {
+		# index.html, and every other file that keeps its name when its content changes:
+		# browsers may keep a copy, but have to ask whether it is still current.
+		header Cache-Control "no-cache"
+
+		# assets/index-BxT3kP9a.js: the name contains a hash of the content, so a new
+		# version has a new name and this one can be kept for a year. `file` limits this to
+		# files that exist. Otherwise a browser that asks for a file in the middle of an
+		# update would remember "not found" for a year.
+		@hashed {
+			path_regexp ^/assets/.+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$
+			file
+		}
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	file_server
 }

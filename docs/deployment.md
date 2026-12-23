@@ -13,6 +13,9 @@ visitor ── HTTPS ──▶ Caddy ── HTTP ──▶ application ──▶
 - **The application** is one Docker image: Spring Boot with the built frontend inside.
 - **PostgreSQL** keeps the flights in a Docker volume. It is not reachable from outside.
 
+Caddy can also serve [a second, static site](#a-second-site-next-to-it) from a folder on
+the server. That one has nothing to do with the application or the database.
+
 Everything is described by three files: [`Dockerfile`](../Dockerfile),
 [`deploy/compose.yaml`](../deploy/compose.yaml) and [`deploy/Caddyfile`](../deploy/Caddyfile).
 
@@ -91,6 +94,7 @@ nano .env
 | Setting                 | What to put there                                                                |
 | ----------------------- | -------------------------------------------------------------------------------- |
 | `SITE_ADDRESS`          | Your domain name, e.g. `flights.example.com`. `:80` for plain HTTP without one.  |
+| `TYPING_ADDRESS`        | Optional: the domain name of the static site, e.g. `typing.example.com`.         |
 | `POSTGRES_PASSWORD`     | A long random password, e.g. the output of `openssl rand -hex 24`.               |
 | `ADMIN_USERNAME`        | Name of the one account that may add, change and delete flights.                 |
 | `ADMIN_PASSWORD`        | Its password, at least 12 characters.                                            |
@@ -135,6 +139,72 @@ there is nothing to run by hand. Old images pile up over time; `docker image pru
 removes them.
 
 To change a setting, edit `.env` and run `docker compose up -d` again.
+
+## A second site next to it
+
+Caddy also serves a site that consists of files only, on a domain name of its own. The
+files are in `/srv/sites/typing` on the server. Caddy sees that folder read-only and looks
+the files up on every request.
+
+### Setting it up
+
+1. Create a DNS A record for the new name that points to the server, as in step 2.
+2. Create the folder and put the files into it, with `index.html` at the top:
+
+   ```bash
+   sudo mkdir -p /srv/sites/typing
+   sudo chown -R "$USER": /srv/sites
+   ```
+
+3. Add the name to `.env`:
+
+   ```bash
+   TYPING_ADDRESS=typing.example.com
+   ```
+
+4. Check the Caddyfile. A mistake in it would take both sites down. This runs in a
+   throwaway container that touches nothing of the running site:
+
+   ```bash
+   docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+     -e SITE_ADDRESS=flights.example.com -e TYPING_ADDRESS=typing.example.com \
+     caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+   ```
+
+5. Replace the Caddy container, and only that one:
+
+   ```bash
+   docker compose up -d --no-deps caddy
+   ```
+
+   Both sites are away for a few seconds. The application and the database keep running.
+
+After a later change to the Caddyfile alone, repeat step 4 and add `--force-recreate` to
+the command in step 5: Compose does not notice that a mounted file has changed.
+
+### Updating it
+
+Replace the files; nothing has to be restarted. Upload `index.html` last, so that it never
+refers to files that are not there yet:
+
+```bash
+rsync -av --exclude index.html --exclude .DS_Store dist/ <user>@<server>:/srv/sites/typing/
+rsync -av dist/index.html <user>@<server>:/srv/sites/typing/
+```
+
+Files of earlier versions stay in the folder, which is on purpose: a page that is still
+open somewhere can go on loading them.
+
+### What browsers keep
+
+| File                                                                     | `Cache-Control`                       |
+| ------------------------------------------------------------------------ | ------------------------------------- |
+| With a hash in its name, as Vite writes them: `assets/index-BxT3kP9a.js` | `public, max-age=31536000, immutable` |
+| Everything else, `index.html` above all                                  | `no-cache`: ask every time            |
+
+A new version is therefore visible on the next visit, and what did not change is not
+downloaded again. A build tool that names its files differently needs another pattern in
+the Caddyfile; until then its files are simply asked for every time.
 
 ## Backups
 
@@ -204,10 +274,14 @@ The same setup runs locally, on other ports so that it does not need ports 80 an
 ```bash
 cd deploy
 cp .env.example .env      # fill in POSTGRES_PASSWORD, ADMIN_USERNAME and ADMIN_PASSWORD
-HTTP_PORT=8088 HTTPS_PORT=8443 docker compose up -d --build
+HTTP_PORT=8088 HTTPS_PORT=8443 SITES_DIR=./sites docker compose up -d --build
 ```
 
-Open <http://localhost:8088>. To stop it and delete its data:
+Open <http://localhost:8088>. The static site is at <http://typing.localhost:8088>, once
+there are files in `deploy/sites/typing`. Keep real domain names out of the `.env` of a
+local try: Caddy would ask for certificates that it cannot get.
+
+To stop it and delete its data:
 
 ```bash
 docker compose down --volumes

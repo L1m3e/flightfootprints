@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# The static site of a local try, see docs/deployment.md
+/deploy/sites/
+
 # OS
 .DS_Store
 Thumbs.db
